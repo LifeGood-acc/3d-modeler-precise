@@ -140,6 +140,7 @@ const de = {
   chip_thin: '⚠ dünne Wand',
   chip_busy: 'rechnet…',
   chip_error: 'Fehler im Rezept',
+  chip_kernel: 'präziser Kern nicht geladen',
   chip_loading: 'Rechenkern wird geladen…',
   chip_precise: 'präzise',
   chip_precise_tip: 'Berechnet mit dem präzisen Kern (OpenCascade): exakte Kreise, Verrundungen, STEP',
@@ -472,6 +473,8 @@ const de = {
   e_revolve: 'Schritt {n}: Eine Rotation braucht eine Punktliste (polygon), deren Punkte alle x ≥ 0 haben (x ist der Abstand von der Achse).',
   e_toocomplex: 'Schritt {n}: Das Rezept ist zu aufwendig (etwa {tris}k Dreiecke an Werkzeugen, höchstens {max}k): weniger Wiederholungen oder weniger Segmente.',
   e_internal: 'Interner Fehler beim Rechnen.',
+  e_kernelbroken: 'Der präzise Rechenkern ließ sich nicht laden: Die Dateien des Plugins sind beschädigt oder unvollständig (ein Teil des Moduls fehlt, ist verändert oder steht in falscher Reihenfolge). Bitte das Plugin neu installieren; am Rezept liegt es nicht.',
+  e_kernelstart: 'Der präzise Rechenkern ließ sich nicht starten. Bitte den Editor neu öffnen; hilft das nicht, das Plugin neu installieren. Am Rezept liegt es nicht.',
   e_worker: 'Der Rechenkern ist ausgefallen.',
   e_text: 'Kein Text.'
 }
@@ -611,6 +614,7 @@ const en = {
   chip_thin: '⚠ thin wall',
   chip_busy: 'calculating…',
   chip_error: 'error in the recipe',
+  chip_kernel: 'precise kernel not loaded',
   chip_loading: 'loading the kernel…',
   chip_precise: 'precise',
   chip_precise_tip: 'Calculated by the precise kernel (OpenCascade): exact circles, fillets, STEP',

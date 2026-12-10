@@ -150,10 +150,11 @@ test('second plugin id: its own id and name, the license of the precise kernel, 
 })
 
 test('the kernel module is raw WebAssembly in parts of at most 16 MiB (item 1187): the worker loads the parts list, the texts name it, no .gz anywhere', () => {
-  const w = readFileSync(here('../editor/worker-precise.js'), 'utf8')
-  assert.match(w, /vendor\/occt\/replicad_single\.parts\.json'/)
+  const w = readFileSync(here('../editor/worker-precise.js'), 'utf8') + readFileSync(here('../editor/src/kernel-parts.js'), 'utf8') // the worker loads through kernel-parts.js
+  assert.match(w, /'\.\/vendor\/occt\/'/)
+  assert.match(w, /PARTS_MANIFEST = 'replicad_single\.parts\.json'/)
   assert.match(w, /crypto\.subtle\.digest\('SHA-256'/)
-  assert.doesNotMatch(w, /\.wasm\.gz|DecompressionStream|fetch\('\.\/vendor\/occt\/replicad_single\.wasm'\)/)
+  assert.doesNotMatch(w, /\.wasm\.gz|DecompressionStream|replicad_single\.wasm'\)/)
   for (const lang of ['de', 'en']) {
     assert.match(STRINGS[lang].about_swap, /replicad_single\.wasm, .*replicad_single\.parts\.json; tools\/split-kernel\.mjs/)
     assert.doesNotMatch(STRINGS[lang].about_swap + STRINGS[lang].about_offer, /\.wasm\.gz|QUELLANGEBOT|LIZENZEN/)

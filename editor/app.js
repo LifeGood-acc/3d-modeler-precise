@@ -329,12 +329,17 @@ function render(only) {
   renderPane(false, only === 'check' ? 'check' : null)
 }
 
+// The chip of a build error: a kernel that could not be loaded or started is not an error in the recipe.
+function errorChip(e) {
+  return e && (e.code === 'kernelbroken' || e.code === 'kernelstart') ? 'chip_kernel' : 'chip_error'
+}
+
 function renderChips() {
   const c = $('chips')
   c.textContent = ''
   const add = (text, cls = '', title = '') => c.append(h('span', { class: `chip ${cls}`, text, title }))
   if (!state.recipe) return
-  if (state.buildError) isNotice(state.buildError) ? add(T('chip_noprecise'), 'warn', T('chip_noprecise_tip')) : add(T('chip_error'), 'bad')
+  if (state.buildError) isNotice(state.buildError) ? add(T('chip_noprecise'), 'warn', T('chip_noprecise_tip')) : add(T(errorChip(state.buildError)), 'bad')
   else if (state.progress && (state.busy || !state.build)) add(progressText(state.progress), 'warn')
   else if (!state.build) add(state.kernelReady.mesh ? T('chip_busy') : T('chip_loading'))
   if (state.build && !state.buildError) {
@@ -357,7 +362,7 @@ function renderStatus() {
   const items = []
   if (b) {
     items.push(`${b.analysis.triangles} ${T('c_tris')}`, `${T('c_engine')}: ${T(b.engine === 'precise' ? 'c_engine_precise' : 'c_engine_mesh')}`, `${fmt(b.buildMs, 0)} + ${fmt(b.analyzeMs, 0)} ms`)
-  } else if (state.recipe) items.push(state.buildError ? T(isNotice(state.buildError) ? 'chip_noprecise' : 'chip_error') : state.kernelReady.mesh ? T('chip_busy') : T('chip_loading'))
+  } else if (state.recipe) items.push(state.buildError ? T(isNotice(state.buildError) ? 'chip_noprecise' : errorChip(state.buildError)) : state.kernelReady.mesh ? T('chip_busy') : T('chip_loading'))
   fill(slot, items.map((text, i) => [i ? h('span', { class: 'st-sep', 'aria-hidden': 'true', text: '·' }) : null, h('span', { class: 'st-item', text })]))
   $('status-version').textContent = 'v' + PLUGIN_VERSION
 }

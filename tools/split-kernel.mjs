@@ -2,7 +2,9 @@
 // The OpenCascade module in parts (item 1187). Orca serves a WebAssembly file of at most 16 MiB to a plugin frame (it reads the whole file to check
 // its digest), and the catalog takes no .gz file; the module is 22,942,327 bytes. So it ships raw, cut into parts of at most PART_BYTES, with
 // replicad_single.parts.json naming each part and the SHA-256 of the whole module. The worker (editor/worker-precise.js) and the command line
-// (tools/precise.mjs) put the parts together and check that SHA-256 before they start the module.
+// (tools/precise.mjs) put the parts together and check that SHA-256 before they start the module. Only the first part starts with the WebAssembly
+// header; the parts keep the extension .wasm all the same: listed catalog plugins ship raw .wasm files while other binary files are refused, and Orca
+// checks a .wasm file it serves byte for byte (another extension would be served unchecked as application/octet-stream).
 //
 //   node tools/split-kernel.mjs <replicad_single.wasm> [folder]     replace the module with your own build (folder: editor/vendor/occt)
 //

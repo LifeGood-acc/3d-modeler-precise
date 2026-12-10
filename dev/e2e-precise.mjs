@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // End-to-end test of the PRECISE edition in headless Chrome under Orca's frame policy (no eval, WebAssembly yes; set CHROME to a Chromium-based headless shell):
 // the soap dish (fillet, fillet, shell, chamfer) opens WITHOUT a notice, is calculated by the precise worker (loaded on demand), is watertight with the exact
-// volume, STEP bytes come from the same shape; a recipe without such a step does not start the precise worker.
+// volume, STEP bytes come from the same shape; a recipe without such a step does not start the precise worker. Counter-probes (review 1187, P2 1/2): in a copy
+// of editor/ and dev/ whose module parts are swapped or changed, the page builds nothing and says that the plugin's files are damaged ('kernelbroken'),
+// never "error in the recipe".
 //   node dev/e2e-precise.mjs [--shots <dir>]        (in the small edition there is nothing to test here: exit 0)
-import { mkdirSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { launch } from './cdp.mjs'
 import { edition } from '../editor/src/edition.js'
 
@@ -48,6 +51,46 @@ try {
   failures++
 } finally {
   await b.close()
+}
+
+// The page on a copy whose module parts were damaged by `damage(occtFolder)`: no build, the error 'kernelbroken', the chip and the banner name the kernel.
+async function brokenProbe(what, damage) {
+  const tmp = mkdtempSync(join(tmpdir(), 'm3d-broken-'))
+  let bb = null
+  try {
+    for (const d of ['editor', 'dev']) cpSync(resolve(here, '..', d), join(tmp, d), { recursive: true })
+    damage(join(tmp, 'editor', 'vendor', 'occt'))
+    const { launch: launchCopy } = await import(pathToFileURL(join(tmp, 'dev', 'cdp.mjs')).href) // its harness server serves the copy's editor/
+    bb = await launchCopy({ width: 1100, height: 720 })
+    for (const lang of ['en', 'de']) {
+      await bb.open(`/h/index.html?file=${encodeURIComponent(soap)}&lang=${lang}`)
+      await bb.waitFor('window.__h && window.__h.state.buildError', 60000, `${what}: error`)
+      const r = await bb.ev(`(() => { const s = window.__h.state; return { code: s.buildError.code, build: !!s.build, chips: document.getElementById('chips').textContent, banner: document.getElementById('banner').textContent } })()`)
+      const words = lang === 'en' ? [/precise kernel not loaded/, /could not be loaded: .*damaged or incomplete; install the plugin again/] : [/präziser Kern nicht geladen/, /Dateien des Plugins sind beschädigt oder unvollständig.*neu installieren/]
+      check(r.code === 'kernelbroken' && !r.build, `${what} (${lang}): nothing is built, the error is 'kernelbroken'`, JSON.stringify(r))
+      check(words[0].test(r.chips) && !/error in the recipe|Fehler im Rezept/.test(r.chips + r.banner) && words[1].test(r.banner), `${what} (${lang}): chip and banner say the plugin's files are damaged, not the recipe`, JSON.stringify(r))
+    }
+  } finally {
+    if (bb) await bb.close()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+}
+try {
+  await brokenProbe('parts in the wrong order', (dir) => {
+    const f = join(dir, 'replicad_single.parts.json')
+    const m = JSON.parse(readFileSync(f, 'utf8'))
+    m.parts.reverse()
+    writeFileSync(f, JSON.stringify(m))
+  })
+  await brokenProbe('one byte of part 2 changed', (dir) => {
+    const f = join(dir, 'replicad_single.2.wasm')
+    const b = readFileSync(f)
+    b[1000] ^= 0xff
+    writeFileSync(f, b)
+  })
+} catch (e) {
+  console.log('FAIL (stopped) ' + (e && e.message))
+  failures++
 }
 console.log(failures ? `${failures} FAILED` : 'all passed')
 process.exit(failures ? 1 : 0)

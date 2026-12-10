@@ -1,6 +1,6 @@
 # Third-party software in 3D Modeler Precise
 
-3D Modeler Precise's own code is MIT-licensed (see `LICENSE`). It ships the following third-party files **unchanged**, with ONE exception: the glue file of the OpenCascade module, `editor/vendor/occt/replicad_single.js`, is changed at two places (see "OpenCascade (LGPL-2.1): what applies" below). No file is minified or compressed by this project. The files of manifold-3d and three.js are byte for byte the npm files as below; the files of the precise kernel (replicad, OpenCascade) are listed with their SHA-256 in `docs/VENDORED.md` and `precise/sources.json` of the source repository. `dev/vendor.json` records, for each file, the npm
+3D Modeler Precise's own code is MIT-licensed (see `LICENSE`). It ships the following third-party files **unchanged**, with ONE exception: the glue file of the OpenCascade module, `editor/vendor/occt/replicad_single.js`, is changed at two places (see "OpenCascade (LGPL-2.1): what applies" below). No file is minified or compressed by this project. The files of manifold-3d and three.js are byte for byte the npm files as below; the files of the precise kernel (replicad, OpenCascade) are listed with their SHA-256 in `docs/VENDORED.md`, and `editor/vendor/occt/replicad_single.parts.json` names the length and SHA-256 of the whole WebAssembly module its parts make. `dev/vendor.json` records, for each file, the npm
 package, its path inside the package and its SHA-256, plus the package tarball's integrity (sha512); `docs/VENDORED.md` lists every file with origin, version, size and SHA-256. `npm ci && npm run build` rebuilds the files from the locked npm packages (`package-lock.json`), `npm run verify-build` and `node dev/vendor.mjs --check` verify them (unit tests run both); `node dev/vendor.mjs --update` downloads each package with `npm pack`, verifies the integrity and rebuilds the files.
 
 | Component | Package | License | Files |
@@ -24,7 +24,7 @@ the build recipe, what was changed and the instructions to replace the library a
 
 **What was changed:** `editor/vendor/occt/replicad_single.js` is the Emscripten glue of `replicad-opencascadejs@1.2.1` with two changes made by `dev/patch-occt.mjs`:
 embind's two `new Function(...)` calls are replaced by equivalent closures (Orca's frames forbid `unsafe-eval`). The unmodified glue is kept in `licenses/original/`.
-The WebAssembly module is unchanged and shipped raw (the banner of the changed glue still says "only gzip-compressed": the full tree shipped the same module
+The WebAssembly module is unchanged and shipped raw, cut into parts `replicad_single.<n>.wasm` (put together in the order of `replicad_single.parts.json` they are the npm file; only the first part starts with the WebAssembly header) (the banner of the changed glue still says "only gzip-compressed": the full tree shipped the same module
 packed; its unpacked SHA-256 is the npm file's). The changed glue remains LGPL-2.1.
 
 **Corresponding source:** the archive `replicad-opencascadejs-1.2.1-corresponding-source.tar.gz` (SHA-256 `aa69ef932dc4c1546bd983aaa5e009c53c25020ee01ed3ee1656698d6daee7c2`)
