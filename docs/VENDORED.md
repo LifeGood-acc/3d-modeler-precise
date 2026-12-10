@@ -63,7 +63,7 @@ Measured by `dev/make-precise.mjs` on the made folder. replicad 1.2.1 (MIT) and 
 | `licenses/LICENSE-LGPL-2.1.txt` | 26,526 B | `20c17d8b8c48a600800dfd14f95d5cb9ff47066a9641ddeab48dc54aec96e331` |
 | `licenses/OCCT-LGPL-EXCEPTION-1.0.txt` | 947 B | `121ba3ff45b104d133fd1bd5072e1b821c20dbcf217c560f437b9e341b11e61d` |
 | `licenses/original/replicad_single-1.2.1.js` | 60,483 B | `465b68c209b416396857fad30a6e33e7f5407907373cfe240c194af6d80c4a1d` |
-| `licenses/source/SOURCE-OFFER.md` | 2,059 B | `fe4a3313f9e0dff975ac81e557aa61fe80a0d6ca51374e8e0f3c1fb647a18ca0` |
+| `licenses/source/SOURCE-OFFER.md` | 2,178 B | `5275b9cf9bef1749d33f1e18693854c55d8e95815fe3bd74f0d1b6e703c1c40e` |
 | `licenses/source/SOURCES.md` | 8,501 B | `1fc69a026320311e03a9367524260706d8ef1617985ab832a1605812cecd62bf` |
 | `licenses/source/replicad-opencascadejs-build/custom_build_multi.yml` | 476 B | `bfd9d9ef45b56514b00a3f4c82d927629cd50ad4155697b86217c586b22651e9` |
 | `licenses/source/replicad-opencascadejs-build/custom_build_single.yml` | 368 B | `7eb203c951bafefa7942e1d12bb020c743220e642ca3e93d0da47c658c1eb644` |
@@ -71,4 +71,4 @@ Measured by `dev/make-precise.mjs` on the made folder. replicad 1.2.1 (MIT) and 
 | `licenses/third-party/LICENSE.flatbush-ISC.txt` | 750 B | `08a9d45b1300baf1925a966bcbec26cf9bd4137883d96b79089cba2c72d872bc` |
 | `licenses/third-party/LICENSE.opentype.js-MIT.txt` | 1,085 B | `a5b87c9bc191e7f9c06b07bd7cbbed3ed846dfdb50e859484b2c245aa1ab2e61` |
 
-Total of this section: 24,425,737 B in 17 files.
+Total of this section: 24,425,856 B in 17 files.

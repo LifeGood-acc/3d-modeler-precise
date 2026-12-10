@@ -234,3 +234,54 @@ test('tools/split-kernel.mjs: two valid modules of at most 15 MiB that start as 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('tools/split-kernel.mjs keeps every body with ref.func or a segment instruction in the main module, even the largest (review 1206, P3): the moved module could not name them', async () => {
+  const { splitKernel, scanBody, PART_BYTES } = await import('../tools/split-kernel.mjs')
+  const { instantiateKernel } = await import('../editor/src/kernel-parts.js')
+  const uleb = (n) => { const o = []; do { let b = n & 0x7f; n >>>= 7; if (n) b |= 0x80; o.push(b) } while (n); return o }
+  const sec = (id, body) => Buffer.from([id, ...uleb(body.length), ...body])
+  const vec = (items) => [...uleb(items.length), ...items.flat()]
+  const str = (s) => [...uleb(s.length), ...Buffer.from(s)]
+  // each instruction alone: a body of "locals 0; <instruction>; end"
+  const scan = (ins) => { const b = Buffer.from([0, ...ins, 0x0b]); return [...scanBody(b, 0, b.length)].sort() }
+  assert.deepEqual(scan([0xd2, 0, 0x1a]), ['ref.func'], 'ref.func 0; drop')
+  for (const [name, ins] of [['memory.init', [0x41, 0, 0x41, 0, 0x41, 0, 0xfc, 8, 0, 0]], ['data.drop', [0xfc, 9, 0]], ['table.init', [0x41, 0, 0x41, 0, 0x41, 0, 0xfc, 12, 0, 0]], ['elem.drop', [0xfc, 13, 0]]]) assert.deepEqual(scan(ins), ['segment'], name)
+  for (const ins of [[0x41, 0, 0x41, 0, 0x41, 0, 0xfc, 10, 0, 0], [0x41, 0, 0x41, 0, 0x41, 0, 0xfc, 11, 0], [0x41, 0, 0x1a]]) assert.deepEqual(scan(ins), [], 'memory.copy, memory.fill and plain code move')
+
+  // a module that must split, whose two LARGEST bodies use ref.func and data.drop: f(x) = x + k for k < n, r(x) = x after ref.func 0, d(x) = x after
+  // data.drop 0, "sum" calls all; a declarative element segment declares function 0, a passive data segment and a data count make the module valid
+  const n = 30
+  const pad = Math.ceil((PART_BYTES * 1.3) / (n + 4))
+  const padded = (head, tail, size) => { const b = Buffer.alloc(size, 0x01); b[0] = 0; Buffer.from(head).copy(b, 1); Buffer.from(tail).copy(b, size - tail.length); return Buffer.concat([Buffer.from(uleb(size)), b]) }
+  const bodies = Array.from({ length: n }, (_, k) => padded([], [0x20, 0, 0x41, ...uleb(k), 0x6a, 0x0b], pad))
+  const refBody = padded([0xd2, 0, 0x1a], [0x20, 0, 0x0b], pad * 2)
+  const dropBody = padded([0xfc, 9, 0], [0x20, 0, 0x0b], pad * 2)
+  const sum = (() => { const b = [0]; for (let k = 0; k < n + 2; k++) { b.push(0x41, 1, 0x10, ...uleb(k)); if (k) b.push(0x6a) } b.push(0x0b); return Buffer.from([...uleb(b.length), ...b]) })()
+  const all = [...bodies, refBody, dropBody, sum]
+  const codeBody = Buffer.concat([Buffer.from(uleb(all.length)), ...all])
+  const mod = Buffer.concat([
+    Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]),
+    sec(1, vec([[0x60, 1, 0x7f, 1, 0x7f], [0x60, 0, 1, 0x7f]])),
+    sec(3, vec([...Array.from({ length: n + 2 }, () => [0]), [1]])),
+    sec(4, vec([[0x70, 0, 0]])),
+    sec(5, vec([[0, 1]])),
+    sec(7, vec([[...str('sum'), 0, ...uleb(n + 2)], [...str('memory'), 2, 0]])),
+    sec(9, vec([[3, 0, ...vec([[0]])]])),
+    sec(12, uleb(1)),
+    Buffer.concat([Buffer.from([10, ...uleb(codeBody.length)]), codeBody]),
+    sec(11, vec([[1, ...uleb(2), 7, 7]]))
+  ])
+  assert.ok(WebAssembly.validate(mod) && mod.length > PART_BYTES)
+  const want = (n * (n - 1)) / 2 + n + 2
+  assert.equal((await WebAssembly.instantiate(mod)).instance.exports.sum(), want)
+
+  const { parts, manifest } = splitKernel(mod)
+  const [main, moved] = parts.map((p) => p.bytes)
+  for (const b of [refBody, dropBody]) {
+    assert.ok(main.includes(b), 'the body with ref.func or data.drop stays whole in the main module')
+    assert.ok(!moved.includes(b.subarray(b.length - pad)), 'and is not in the moved module')
+  }
+  assert.ok(bodies.some((b) => moved.includes(b.subarray(b.length - pad + 1))), 'plain bodies were moved')
+  const started = await instantiateKernel({ parts: [main, moved], link: manifest.link }, {})
+  assert.equal(started.instance.exports.sum(), want, 'the two modules compute what the whole module computes')
+})

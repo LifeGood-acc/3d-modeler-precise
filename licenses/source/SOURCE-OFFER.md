@@ -7,7 +7,7 @@ This is the offer of source for the LGPL-2.1 parts of 3D Modeler Precise: the Op
 No e-mail address is given on purpose: the contact is the issue list of the public repository named above.
 
 1. **With the plugin:** the build configuration of the module (`licenses/source/replicad-opencascadejs-build/`), the unmodified glue (`licenses/original/`), the
-   script that makes the one change (`dev/patch-occt.mjs`), the license texts (`licenses/`) and `dev/fetch-source.sh`.
+   scripts that make the two changes (`dev/patch-occt.mjs` for the glue, `tools/split-kernel.mjs` for the form of the module; the latter also puts a module of your own in place), the license texts (`licenses/`) and `dev/fetch-source.sh`.
 2. **Next to every release:** the archive `replicad-opencascadejs-1.2.1-corresponding-source.tar.gz` (SHA-256
    `aa69ef932dc4c1546bd983aaa5e009c53c25020ee01ed3ee1656698d6daee7c2`) holds the three source trees at their exact commits (Open CASCADE Technology V8_0_1
    `b8f597c677811d1f9f4d8a97f5ae2825c0353a42`, OpenCascade.js v3.1.0 `341fa789f49ce73db76a0209d89ae518cc64a52d`, replicad `5e4ad9bb5a35bb9ae0571e91c25fa1897ba0570c`);
