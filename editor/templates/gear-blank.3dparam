@@ -1,0 +1,18 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Gear blank",
+  "params": {
+    "d": { "value": 48, "label": { "en": "Diameter", "de": "Durchmesser" } },
+    "thickness": { "value": 8, "label": { "en": "Thickness", "de": "Dicke" } },
+    "shaft": { "value": 8, "label": { "en": "Shaft bore", "de": "Wellenbohrung" } },
+    "hub_d": { "value": "shaft * 2", "label": { "en": "Hub diameter", "de": "Nabe Durchmesser" } },
+    "hub_h": { "value": 6, "label": { "en": "Hub height", "de": "Nabe Höhe" } }
+  },
+  "features": [
+    { "type": "cylinder", "name": "Disc", "d": "d", "h": "thickness" },
+    { "type": "cylinder", "name": "Hub", "d": "hub_d", "h": "hub_h", "at": [0, 0, "thickness"] },
+    { "type": "hole", "name": "Shaft bore", "d": "shaft", "z": "thickness + hub_h", "depth": "through" }
+  ]
+}

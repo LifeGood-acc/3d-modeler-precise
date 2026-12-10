@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+// Measuring and choosing parts with REAL mouse clicks in headless Chrome. The numbers are compared with the known size of the plate template (80 x 50 x 6 mm, four holes
+// of 5 mm, 8 mm from the edge): a distance between two chosen points, a straight edge end to end, the diameter of a hole from three rim points, an angle; then the
+// list tab, dragging nothing, Esc, a changed recipe drops the old measurements, and in the enclosure template a click chooses a part (blue cover, card, F fits it).
+//   node dev/e2e-measure.mjs [--shots <dir>]
+import { mkdirSync } from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { launch } from './cdp.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null
+if (shots) mkdirSync(shots, { recursive: true })
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let failures = 0
+const check = (ok, what, extra = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ' ' + extra}`)
+  if (!ok) failures++
+}
+const b = await launch({ width: 1100, height: 720 })
+const tpl = (n) => resolve(here, '..', 'editor', 'templates', n + '.3dparam')
+const open = async (n) => {
+  await b.open(`/h/index.html?file=${encodeURIComponent(tpl(n))}&lang=de`)
+  await b.waitFor('window.__h && window.__h.state.build', 30000, 'first build')
+}
+const proj = (x, y, z) => b.ev(`window.__h.view.project(${x}, ${y}, ${z})`)
+const clickWorld = async (x, y, z) => {
+  const [px, py] = await proj(x, y, z)
+  await b.clickAt(px, py)
+  await sleep(120)
+}
+const list = () => b.ev(`window.__h.measuring.measure.store.list().map((m) => ({ kind: m.kind, c: window.__h.measuring.measure.compute(m) }))`)
+try {
+  await open('plate')
+  await b.ev(`window.__h.view.frame('top')`)
+  await sleep(200)
+  const bounds = await b.ev('window.__h.view.info().bounds')
+  const [x0, y0, z0] = bounds.min
+  const [x1, y1, z1] = bounds.max
+  check(Math.abs(x1 - x0 - 80) < 1e-6 && Math.abs(y1 - y0 - 50) < 1e-6 && Math.abs(z1 - z0 - 6) < 1e-6, 'the plate is 80 x 50 x 6 mm in the view', JSON.stringify(bounds))
+
+  // ----- the button, the bar, the key -----
+  check((await b.ev(`document.getElementById('b-measure').getAttribute('aria-pressed')`)) === 'false' && (await b.ev(`document.getElementById('measure-bar').hidden`)), 'Messen is off at the start')
+  await b.ev(`document.getElementById('b-measure').focus()`)
+  await b.key('Enter')
+  await sleep(100)
+  check((await b.ev(`document.getElementById('b-measure').getAttribute('aria-pressed')`)) === 'true' && !(await b.ev(`document.getElementById('measure-bar').hidden`)), 'Enter on Messen switches it on and shows the bar')
+  check((await b.ev(`[...document.querySelectorAll('#measure-modes button')].map((x) => x.textContent).join('|')`)) === 'Abstand|Winkel|Kreis|Kante|Kette', 'the bar offers Abstand | Winkel | Kreis | Kante | Kette')
+  let ax = await b.ax('#b-measure')
+  check(ax && ax.role === 'button' && ax.name === 'Messen' && ax.props.pressed === 'true', 'screen reader: button "Messen", pressed', JSON.stringify(ax))
+  ax = await b.ax('#measure-modes')
+  check(ax && ax.role === 'radiogroup' && ax.name === 'Messen: Art wählen', 'the kinds are a radio group "Messen: Art wählen"', JSON.stringify(ax))
+  check(/Zwei Punkte/.test(await b.ev(`document.getElementById('measure-out').textContent`)), 'the hint says what to click', await b.ev(`document.getElementById('measure-out').textContent`))
+  await b.ev(`document.activeElement.blur()`)
+  await b.key('m')
+  check((await b.ev(`window.__h.measuring.isOn()`)) === false, 'key M switches it off again')
+  await b.key('m')
+  check(await b.ev(`window.__h.measuring.isOn()`), 'key M switches it on')
+
+  // ----- distance: two points on the top face, 60 mm apart -----
+  await clickWorld(x0 + 10, y0 + 10, z1)
+  await clickWorld(x1 - 10, y0 + 10, z1)
+  let l = await list()
+  check(l.length === 1 && l[0].kind === 'distance' && Math.abs(l[0].c.value - 60) < 0.4, 'distance of two clicked points 60 mm apart: 60 mm (tolerance: one pixel is 0.2 mm)', JSON.stringify(l))
+  check(Math.abs(Math.abs(l[0].c.delta[0]) - 60) < 0.4 && Math.abs(l[0].c.delta[1]) < 0.4 && Math.abs(l[0].c.delta[2]) < 0.05, 'along X, Y, Z: 60, 0, 0 (the points lie in the top face)', JSON.stringify(l[0].c.delta))
+  if (shots) await b.shot(join(shots, 'measure-distance.png'))
+
+  // ----- edge: the long front edge of the top face, end to end -----
+  await b.ev(`window.__h.measuring.setMode('edge')`)
+  await clickWorld(0, y0 + 0.6, z1)
+  l = await list()
+  check(l.length === 2 && l[1].kind === 'edge' && Math.abs(l[1].c.value - 80) < 0.01, 'edge: a straight edge of the plate is measured end to end: 80.00 mm', JSON.stringify(l[1]))
+  await b.ev(`window.__h.measuring.setMode('edge')`)
+  await clickWorld(x1 - 0.6, 0, z1)
+  l = await list()
+  check(l.length === 3 && Math.abs(l[2].c.value - 50) < 0.01, 'edge: the short edge, 50.00 mm', JSON.stringify(l[2]))
+
+  // ----- angle: a right angle at a corner of the top face -----
+  await b.ev(`window.__h.measuring.setMode('angle')`)
+  await clickWorld(x0 + 10, y0 + 10, z1)
+  await clickWorld(x1 - 10, y0 + 10, z1)
+  await clickWorld(x1 - 10, y1 - 10, z1)
+  l = await list()
+  check(l.length === 4 && l[3].kind === 'angle' && Math.abs(l[3].c.value - 90) < 0.6, 'angle at the second of three corner points: 90 degrees', JSON.stringify(l[3]))
+
+  // ----- the list in its own tab -----
+  await b.click('#tab-measure')
+  await sleep(150)
+  check((await b.ev(`document.querySelectorAll('#measure-list .mrow').length`)) === 4, 'the Messen tab lists the four measurements')
+  check(await b.ev(`/Abstand/.test(document.querySelector('#measure-list .mrow').textContent) && /60/.test(document.querySelector('#measure-list .mrow').textContent)`), 'the first row says Abstand and 60', await b.ev(`document.querySelector('#measure-list .mrow').textContent`))
+  if (shots) await b.shot(join(shots, 'measure-tab.png'))
+  await b.click('#tab-params')
+
+  // ----- Esc: the unfinished point, then measuring -----
+  await b.ev(`window.__h.measuring.setMode('distance')`)
+  await clickWorld(x0 + 10, y0 + 10, z1)
+  check((await b.ev(`window.__h.measuring.measure.draft() && window.__h.measuring.measure.draft().count`)) === 1, 'one click is an unfinished measurement')
+  await b.ev(`document.getElementById('b-ms-done').focus()`)
+  await b.key('Escape')
+  check((await b.ev(`window.__h.measuring.measure.draft()`)) === null && (await b.ev(`window.__h.measuring.isOn()`)), 'Esc drops the unfinished point and stays in measuring')
+  await b.key('Escape')
+  check((await b.ev(`document.activeElement.id`)) === 'b-measure', 'leaving measuring with the focus in the bar puts it back on the Messen button')
+  check((await b.ev(`window.__h.measuring.isOn()`)) === false && (await b.ev(`document.getElementById('b-measure').getAttribute('aria-pressed')`)) === 'false', 'a second Esc leaves measuring')
+  check((await list()).length === 4, 'the finished measurements stay')
+
+  // ----- a changed shape drops the old measurements; a hole of 20 mm: the circle through three rim points -----
+  await b.ev(`(() => { const set = (n, v) => { const i = document.querySelector('input[data-name="' + n + '"]'); i.focus(); i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) }; set('hole_d', 20); set('edge', 15) })()`)
+  await b.waitFor(`window.__h.state.build && window.__h.state.build.rev === window.__h.rev && window.__h.state.build.analysis.volume_mm3 < 22000`, 15000, 'rebuilt with the big holes')
+  await sleep(300)
+  check((await list()).length === 0 && /alten Messungen|old measurements/.test(await b.ev(`document.getElementById('toast').textContent`)), 'a changed shape drops the old measurements and says so', await b.ev(`document.getElementById('toast').textContent`))
+  await b.ev(`document.activeElement.blur(); window.__h.measuring.setOn(true); window.__h.measuring.setMode('circle')`)
+  const hx = x0 + 15
+  const hy = y0 + 15
+  const rim = 10.15
+  for (const a of [0, 120, 240]) await clickWorld(hx + rim * Math.cos((a * Math.PI) / 180), hy + rim * Math.sin((a * Math.PI) / 180), z1)
+  l = await list()
+  check(l.length === 1 && l[0].kind === 'circle' && Math.abs(l[0].c.value - 20) < 0.6, 'circle through three points at the rim of a 20 mm hole: diameter 20 mm (within 0.6)', JSON.stringify(l))
+  if (shots) await b.shot(join(shots, 'measure-circle.png'))
+  await b.ev(`window.__h.measuring.setOn(false)`)
+
+  // ----- parts: a click chooses one (enclosure: Tub and Lid) -----
+  await open('enclosure')
+  await b.ev(`window.__h.view.frame('top')`)
+  await sleep(250)
+  const P = await b.ev(`(() => { const p = window.__h.state.recipe.params; const v = (k) => (typeof p[k] === 'object' ? p[k].value : p[k]); return { L: v('L'), B: v('B'), wall: v('wall'), lid: v('lid'), H: v('H'), names: window.__h.state.build.analysis.perPart.map((x) => x.name) } })()`)
+  check(P.names.length === 2 && P.names.includes('Tub') && P.names.includes('Lid'), 'the enclosure has two parts, Tub and Lid', JSON.stringify(P))
+  const lidIx = P.names.indexOf('Lid')
+  check((await b.ev('window.__h.view.info().selected')) === -1, 'nothing is chosen at the start')
+  await b.click('#tab-check')
+  await sleep(150)
+  check((await b.ev(`document.querySelectorAll('#parts-block .part-row').length`)) === 2 && /Ein Teil im Bild anklicken/.test(await b.ev(`document.getElementById('part-hint').textContent`)), 'the Prüfen tab lists the two parts and says how to choose one')
+  await clickWorld(P.L / 2 + 12, 0, P.lid)
+  check((await b.ev('window.__h.view.info().selected')) === lidIx && (await b.ev('window.__h.view.info().selectionVisible')), 'a click on the lid chooses the part "Lid" (blue cover in the view)', JSON.stringify(await b.ev('window.__h.view.info().selected')))
+  check(await b.ev(`document.getElementById('part-card') && /Lid/.test(document.getElementById('part-card').getAttribute('aria-label')) && document.querySelector('.part-row[aria-pressed=true]').dataset.part === '${lidIx}'`), 'the card of the part "Lid" is shown, its row is pressed')
+  check(/Lid/.test(await b.ev(`document.getElementById('toast').textContent`)), 'the choice is announced (a status line)', await b.ev(`document.getElementById('toast').textContent`))
+  if (shots) await b.shot(join(shots, 'part-selected.png'))
+  await b.ev(`window.__h.view.frame('iso')`)
+  await b.ev(`document.activeElement.blur()`)
+  await b.key('f')
+  await sleep(150)
+  const tgt = await b.ev('window.__h.view.info().target')
+  check(Math.abs(tgt[0] - (P.L / 2 + 12)) < 1 && Math.abs(tgt[1]) < 1, 'F fits the chosen part: the camera looks at the lid', JSON.stringify(tgt))
+  await b.key('Escape')
+  check((await b.ev('window.__h.view.info().selected')) === -1 && !(await b.ev('window.__h.view.info().selectionVisible')), 'Esc clears the choice')
+  await b.ev(`window.__h.view.frame('top')`)
+  await sleep(200)
+  const tubIx = P.names.indexOf('Tub')
+  await clickWorld(-(P.L / 2 + 12), 0, P.wall)
+  check((await b.ev('window.__h.view.info().selected')) === tubIx, 'a click on the floor of the tub chooses "Tub"')
+  await b.click('.part-row[data-part="' + lidIx + '"]')
+  check((await b.ev('window.__h.view.info().selected')) === lidIx, 'a click on a row of the list chooses that part')
+  await b.click('.part-row[data-part="' + lidIx + '"]')
+  check((await b.ev('window.__h.view.info().selected')) === -1, 'the same row again clears it')
+  // by keyboard: Enter on a row chooses the part and the focus stays on that row (the tab is redrawn)
+  await b.ev(`document.getElementById('part-row-${lidIx}').focus()`)
+  await b.key('Enter')
+  await sleep(150)
+  check((await b.ev('window.__h.view.info().selected')) === lidIx && (await b.ev('document.activeElement.id')) === 'part-row-' + lidIx, 'Enter on a row of the parts list chooses it and the focus stays on the row')
+  await b.key('Enter')
+  await sleep(150)
+  check((await b.ev('window.__h.view.info().selected')) === -1 && (await b.ev('document.activeElement.id')) === 'part-row-' + lidIx, 'Enter again clears it, the focus stays')
+  await b.ev(`window.__h.selectPart(${tubIx})`)
+  await b.ev(`document.activeElement.blur()`)
+  await b.key('m')
+  await clickWorld(-(P.L / 2 + 12), 0, P.wall)
+  check((await b.ev('window.__h.view.info().selected')) === tubIx && (await b.ev(`window.__h.measuring.measure.draft().count`)) === 1, 'while measuring a click sets a point and does not change the chosen part')
+  // the chosen part does not end up in a picture
+  await b.ev(`window.__h.selectPart(${lidIx})`)
+  await b.ev(`window.__h.view.frame('top')`)
+  await sleep(300)
+  const [lx, ly] = await proj(P.L / 2 + 12, 0, P.lid)
+  const px = await b.ev(`(async () => { const r = await window.__h.view.png({ size: 0, transparent: false }); const bmp = await createImageBitmap(new Blob([r.bytes], { type: 'image/png' })); const c = new OffscreenCanvas(bmp.width, bmp.height); const x = c.getContext('2d'); x.drawImage(bmp, 0, 0); const box = document.getElementById('gl').getBoundingClientRect(); return [...x.getImageData(Math.round((${lx} - box.left) * bmp.width / box.width), Math.round((${ly} - box.top) * bmp.height / box.height), 1, 1).data] })()`)
+  check(px[2] - px[0] < 40, 'the chosen part is not blue in the picture (the cover is left out; a grey surface, not 37/99/235)', JSON.stringify(px))
+  check((await b.ev('window.__h.view.info().selectionVisible')) === true, 'the choice is shown again after the picture')
+  check(!b.logs().some((x) => /csp-violation|EXCEPTION|rejection/.test(x)), 'no CSP violation, no exception in the whole run', b.logs().filter((x) => /csp|EXC|rejection/.test(x)).join(' | '))
+} catch (e) {
+  console.log('FAIL exception', e && e.message)
+  failures++
+} finally {
+  await b.close()
+}
+console.log(failures ? `${failures} FAILED` : 'all measure checks passed')
+process.exit(failures ? 1 : 0)

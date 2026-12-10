@@ -1,0 +1,8 @@
+{
+  "format": "3dparam", "version": 1, "unit": "mm", "name": "Cross spacer",
+  "params": { "arm": 14, "bar": 3, "h": 2 },
+  "features": [
+    { "type": "box", "name": "Bar X", "size": ["2*arm", "bar", "h"] },
+    { "type": "box", "name": "Bar Y", "size": ["bar", "2*arm", "h"] }
+  ]
+}

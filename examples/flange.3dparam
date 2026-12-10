@@ -1,0 +1,13 @@
+{
+  "format": "3dparam", "version": 1, "unit": "mm", "name": "Flange",
+  "params": {
+    "od": 80, "thickness": 8, "bore": 24, "bolts": 6, "bolt_circle": 60, "bolt_d": 6.5,
+    "head_d": 11, "head_depth": 3
+  },
+  "features": [
+    { "type": "cylinder", "name": "Disc", "d": "od", "h": "thickness" },
+    { "type": "hole", "name": "Centre bore", "d": "bore", "depth": "through" },
+    { "type": "hole", "name": "Bolt holes", "d": "bolt_d", "depth": "through", "counterbore": { "d": "head_d", "depth": "head_depth" },
+      "positions": [["bolt_circle/2", 0]], "pattern": { "kind": "circular", "n": "bolts" } }
+  ]
+}

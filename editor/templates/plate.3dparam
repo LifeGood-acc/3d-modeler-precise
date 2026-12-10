@@ -1,0 +1,27 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Plate with holes",
+  "params": {
+    "length": { "value": 80, "label": { "en": "Length", "de": "Länge" }, "min": 20, "max": 300 },
+    "width": { "value": 50, "label": { "en": "Width", "de": "Breite" }, "min": 20, "max": 200 },
+    "thickness": { "value": 6, "label": { "en": "Thickness", "de": "Dicke" }, "min": 1, "max": 40 },
+    "hole_d": { "value": 5, "label": { "en": "Hole diameter", "de": "Lochdurchmesser" }, "min": 1, "max": 20 },
+    "edge": { "value": 8, "label": { "en": "Hole distance from the edge", "de": "Randabstand der Löcher" }, "min": 3, "max": 30 },
+    "slot_l": { "value": 24, "label": { "en": "Slot length", "de": "Langloch Länge" } },
+    "slot_w": { "value": 6, "label": { "en": "Slot width", "de": "Langloch Breite" } }
+  },
+  "features": [
+    { "type": "box", "name": "Plate", "size": ["length", "width", "thickness"] },
+    {
+      "type": "hole", "name": "4 holes", "d": "hole_d", "depth": "through",
+      "at": ["-(length/2 - edge)", "-(width/2 - edge)", 0],
+      "pattern": { "kind": "linear", "n": [2, 2], "d": ["length - 2*edge", "width - 2*edge"] }
+    },
+    {
+      "type": "extrude", "op": "cut", "name": "Slot", "h": "thickness + 2", "at": [0, 0, -1],
+      "profile": { "kind": "slot", "length": "slot_l", "width": "slot_w" }
+    }
+  ]
+}

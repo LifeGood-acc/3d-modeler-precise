@@ -1,0 +1,7 @@
+node_modules/
+.orca/
+.DS_Store
+__pycache__/
+out/
+# private words for the privacy check live only on the author machine
+dev/privacy-words.local

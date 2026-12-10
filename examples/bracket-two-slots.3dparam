@@ -1,0 +1,15 @@
+{
+  "format": "3dparam", "version": 1, "unit": "mm", "name": "Bracket with two slots",
+  "params": {
+    "leg_a": 50, "leg_b": 35, "width": 25,
+    "t": { "value": 3, "label": "Sheet thickness" },
+    "slot_l": 16, "slot_w": 5.5, "pitch": 14
+  },
+  "features": [
+    { "type": "extrude", "name": "L profile", "h": "width", "at": [0, "width/2", 0], "rotate": [90, 0, 0],
+      "profile": { "kind": "polygon", "points": [[0, 0], ["leg_a", 0], ["leg_a", "t"], ["t", "t"], ["t", "leg_b + t"], [0, "leg_b + t"]] } },
+    { "type": "extrude", "op": "cut", "name": "Slots in the base leg", "h": "t + 2", "at": ["leg_a*0.6", 0, -1],
+      "positions": [[0, "-pitch/2"], [0, "pitch/2"]],
+      "profile": { "kind": "slot", "length": "slot_l", "width": "slot_w" } }
+  ]
+}

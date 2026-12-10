@@ -1,0 +1,17 @@
+{
+  "module": "replicad_single.wasm",
+  "bytes": 22942327,
+  "sha256": "a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9",
+  "parts": [
+    {
+      "file": "replicad_single.1.wasm",
+      "bytes": 15728640,
+      "sha256": "da45caf6fd19700a196769c9e6966f0cff6b15b94713482631502e87caed0703"
+    },
+    {
+      "file": "replicad_single.2.wasm",
+      "bytes": 7213687,
+      "sha256": "1413675ef9f5e4b3b6de39777c01e00573c23a1b048cc794df1d9ab61f04ee4a"
+    }
+  ]
+}

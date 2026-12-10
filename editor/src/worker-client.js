@@ -1,0 +1,108 @@
+// The page's side of the calculation worker. One request runs at a time; a newer one replaces a waiting one ("latest wins"). A calculation
+// that has run longer than `hardAbortMs` when a newer request arrives is ABORTED by ending the worker (WebAssembly cannot be interrupted)
+// and starting a fresh one. `spawn()` returns a Worker (or anything with postMessage/terminate/onmessage/onerror), so Node tests can fake it.
+
+export class Superseded extends Error {
+  constructor() {
+    super('superseded by a newer request')
+    this.superseded = true
+  }
+}
+
+export function createWorkerClient({ spawn, hardAbortMs = 250, now = () => performance.now(), onRespawn = () => {}, onProgress = () => {} }) {
+  let worker = null
+  let seq = 0
+  let inflight = null // { id, kind, resolve, reject, startedAt }
+  let waiting = null // { msg, transfer, resolve, reject }
+  let closed = false
+
+  function start() {
+    worker = spawn()
+    worker.onmessage = (ev) => {
+      const d = ev.data
+      if (d && d.type === 'progress') return onProgress(d) // loading news of the worker, not an answer
+      if (!inflight || d.id !== inflight.id) return
+      const cur = inflight
+      inflight = null
+      d.type === 'error' ? cur.reject(Object.assign(new Error(d.message), d)) : cur.resolve(d)
+      pump()
+    }
+    worker.onerror = (e) => {
+      const cur = inflight
+      inflight = null
+      const err = Object.assign(new Error('worker failed: ' + String((e && (e.message || e.type)) || 'unknown')), { type: 'error', code: 'worker', fatal: true })
+      if (cur) cur.reject(err)
+      try {
+        worker.terminate()
+      } catch {
+        // gone already
+      }
+      worker = null
+      pump()
+    }
+  }
+
+  function pump() {
+    if (closed || inflight || !waiting) return
+    const w = waiting
+    waiting = null
+    if (!worker) start()
+    const id = ++seq
+    inflight = { id, kind: w.msg.type, resolve: w.resolve, reject: w.reject, startedAt: now() }
+    worker.postMessage({ ...w.msg, id }, w.transfer || [])
+  }
+
+  return {
+    /** Ask the worker; resolves with its answer, rejects with an Error that carries the worker's fields (code, step, path, ...) or Superseded. */
+    request(msg, transfer) {
+      if (closed) return Promise.reject(new Error('closed'))
+      return new Promise((resolve, reject) => {
+        if (waiting) waiting.reject(new Superseded())
+        waiting = { msg, transfer, resolve, reject }
+        if (inflight && inflight.kind === 'build' && now() - inflight.startedAt > hardAbortMs) {
+          // a build that runs too long is ended with its worker; a wall scan or a STEP copy is waited for (ending the precise worker would reload 7 MB)
+          const cur = inflight
+          inflight = null
+          try {
+            worker.terminate()
+          } catch {
+            // gone already
+          }
+          worker = null
+          cur.reject(new Superseded())
+          onRespawn()
+        }
+        pump()
+      })
+    },
+    /** Drop what waits and end a running calculation (the page closes, or the engine changes). */
+    abort() {
+      if (waiting) waiting.reject(new Superseded())
+      waiting = null
+      if (inflight) {
+        const cur = inflight
+        inflight = null
+        try {
+          worker.terminate()
+        } catch {
+          // gone already
+        }
+        worker = null
+        cur.reject(new Superseded())
+      }
+    },
+    close() {
+      this.abort()
+      closed = true
+      try {
+        worker && worker.terminate()
+      } catch {
+        // gone already
+      }
+      worker = null
+    },
+    get busy() {
+      return inflight !== null
+    }
+  }
+}

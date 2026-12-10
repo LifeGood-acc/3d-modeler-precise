@@ -1,0 +1,2 @@
+/** Every method the page calls on the view: the stand-in without WebGL is made from this list (test/view-methods.test.mjs compares it with the real view and with app.js). */
+export const VIEW_METHODS = ['setDims', 'setStale', 'setPart', 'setOverhangs', 'setLook', 'frame', 'zoom', 'setSelection', 'partAt', 'framePart', 'host', 'project', 'setOverlay', 'png', 'film', 'canRecord', 'setTheme', 'resize', 'request', 'renderNow']

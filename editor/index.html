@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Modeler</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./shared/shell.css">
+<link rel="stylesheet" href="./modeler.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<header id="bar" role="toolbar" data-i18n-aria="title">
+  <div class="grp" data-grp="file">
+    <button id="b-new" class="bb" data-drop="3" data-i18n-aria="new_btn" data-i18n-title="new_tip"><span class="lbl" data-i18n="new_btn">New</span></button>
+    <span id="fname"></span>
+  </div>
+  <span id="bar-spacer"></span>
+  <div class="grp" data-grp="history">
+    <button id="b-undo" class="bb ico" disabled data-i18n-aria="undo" data-i18n-title="undo_tip"></button>
+    <button id="b-redo" class="bb ico" disabled data-i18n-aria="redo" data-i18n-title="redo_tip"></button>
+  </div>
+  <div class="grp" data-grp="view">
+    <button id="b-view" class="bb" data-drop="2" aria-expanded="false" aria-haspopup="menu" data-i18n-aria="view_btn" data-i18n-title="view_tip"><span class="lbl" data-i18n="view_btn">View</span><span class="car" aria-hidden="true">▾</span></button>
+    <div class="split" role="group" data-i18n-aria="look_group">
+      <button id="b-surface" class="bb" data-mesh="false"><span id="surface-name" data-i18n="surface_solid">Surface</span></button>
+      <button id="b-look" class="bb" data-drop="1" aria-haspopup="menu" aria-expanded="false" data-i18n-title="look_tip" data-i18n-aria="look_btn"><span class="lbl" data-i18n="look_btn">Appearance</span><span class="car" aria-hidden="true">▾</span></button>
+    </div>
+    <button id="b-measure" class="bb" data-drop="4" aria-pressed="false" data-i18n-aria="meas_btn" data-i18n-title="meas_tip"><span class="lbl" data-i18n="meas_btn">Measure</span></button>
+  </div>
+  <div class="grp" data-grp="out">
+    <button id="b-export" class="bb" data-drop="5" disabled data-i18n-aria="export_btn" data-i18n-title="export_tip"><span class="lbl" data-i18n="export_btn">Export…</span></button>
+    <button id="b-more" class="bb" data-drop="6" aria-expanded="false" aria-haspopup="menu" data-i18n-aria="more_btn" data-i18n-title="more_tip"><span class="lbl" data-i18n="more_btn">More</span></button>
+  </div>
+</header>
+<div id="main">
+  <div id="col-l" hidden></div>
+  <div id="stage">
+    <canvas id="gl" tabindex="0" role="img" data-i18n-aria="view_label"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="chips" role="status"></div>
+    <div id="measure-bar" hidden></div>
+    <div id="banner" role="alert" hidden></div>
+    <div id="start" hidden></div>
+  </div>
+  <aside id="side">
+    <div id="tabs" role="tablist" data-i18n-aria="tabs_label">
+      <button role="tab" id="tab-params" data-tab="params" aria-selected="true" aria-controls="pane" data-i18n="tab_params">Parameters</button>
+      <button role="tab" id="tab-features" data-tab="features" aria-selected="false" aria-controls="pane" data-i18n="tab_features">Features</button>
+      <button role="tab" id="tab-check" data-tab="check" aria-selected="false" aria-controls="pane" data-i18n="tab_check">Check</button>
+      <button role="tab" id="tab-measure" data-tab="measure" aria-selected="false" aria-controls="pane" data-i18n="tab_measure">Measure</button>
+      <button role="tab" id="tab-recipe" data-tab="recipe" aria-selected="false" aria-controls="pane" data-i18n="tab_recipe">Recipe</button>
+    </div>
+    <div class="pane" id="pane" role="tabpanel" tabindex="-1"></div>
+  </aside>
+</div>
+<footer id="status">
+  <button id="b-panel" class="bb" aria-pressed="true" data-i18n-aria="panel_btn" data-i18n-title="panel_tip"><span class="lbl" data-i18n="panel_btn">Panel</span></button>
+  <div id="status-slot" class="status-slot"></div>
+  <span id="status-version"></span>
+</footer>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file-input" accept=".3dparam,.json,application/json" hidden>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

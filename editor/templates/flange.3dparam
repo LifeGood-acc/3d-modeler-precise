@@ -1,0 +1,19 @@
+{
+  "format": "3dparam", "version": 1, "unit": "mm", "name": "Flange",
+  "params": {
+    "od": {"value": 80, "label": {"en": "Outside diameter", "de": "Außendurchmesser"}},
+    "thickness": {"value": 8, "label": {"en": "Plate thickness", "de": "Plattendicke"}},
+    "bore": {"value": 24, "label": {"en": "Centre bore diameter", "de": "Durchmesser der Mittelbohrung"}},
+    "bolts": {"value": 6, "unit": "count", "label": {"en": "Bolt count", "de": "Anzahl Schraubenlöcher"}},
+    "bolt_circle": {"value": 60, "label": {"en": "Bolt circle diameter", "de": "Lochkreisdurchmesser"}},
+    "bolt_d": {"value": 6.5, "label": {"en": "Bolt hole diameter", "de": "Durchmesser der Schraubenbohrung"}},
+    "head_d": {"value": 11, "label": {"en": "Counterbore diameter", "de": "Durchmesser der Zylindersenkung"}},
+    "head_depth": {"value": 3, "label": {"en": "Counterbore depth", "de": "Tiefe der Zylindersenkung"}}
+  },
+  "features": [
+    { "type": "cylinder", "name": "Disc", "d": "od", "h": "thickness" },
+    { "type": "hole", "name": "Centre bore", "d": "bore", "depth": "through" },
+    { "type": "hole", "name": "Bolt holes", "d": "bolt_d", "depth": "through", "counterbore": { "d": "head_d", "depth": "head_depth" },
+      "positions": [["bolt_circle/2", 0]], "pattern": { "kind": "circular", "n": "bolts" } }
+  ]
+}

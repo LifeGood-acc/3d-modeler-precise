@@ -1,0 +1,240 @@
+/* 3D Modeler. The page wears the viewers' clothes: shared/shell.css comes first (tokens, controls, the toolbar with symbols, the view as a card, the cards, the status bar,
+   the measuring list), this file adds what only the Modeler has (the tab row under 1200 px, the parameter table, the step list, the recipe text, menus and dialogs).
+   Every colour value stands as a token in the :root block below (and in shell.css); the dark theme swaps tokens only. */
+:root {
+  --plugin: #059669; /* icon and start mark */
+  --on: #047857;
+  --on-text: #065f46;
+  --on-soft: #dff3ea;
+  --modeler-focus: #065f46;
+  --modeler-white: #fff; /* fixed ink for the start mark and destructive buttons */
+  --view-light: #eceef1; /* the colour behind the shape; pairs light/dark, the dark theme swaps them below (as shell.css does) */
+  --view-dark: #15171a;
+  --warn-bg-light: #fff4e0;
+  --warn-bg-dark: #3a2d12;
+  --ok-light: #1e7a45;
+  --ok-dark: #6fd69a;
+  --dim-light: #1d4ed8;
+  --dim-dark: #7fa8ff;
+  --view: var(--view-light);
+  --warn-bg: var(--warn-bg-light);
+  --ok: var(--ok-light);
+  --dim: var(--dim-light);
+  --scrim: rgba(0, 0, 0, 0.35);
+  --fs-l: 15px; /* the heading of a dialog */
+  --fs-xl: 17px; /* the heading of the start page */
+  --col-l-w: 292px; /* the left column (Parameters) of the three-column layout */
+  color-scheme: light;
+}
+:root.dark {
+  --on: #34d399;
+  --on-fg: #06281c;
+  --on-text: #6ee7b7;
+  --on-soft: #17382e;
+  --modeler-focus: #6ee7b7;
+  --view: var(--view-dark);
+  --warn-bg: var(--warn-bg-dark);
+  --ok: var(--ok-dark);
+  --dim: var(--dim-dark);
+  color-scheme: dark;
+}
+body { --orca-ring: var(--modeler-focus); } /* editor focus takes precedence over the host's root ring */
+.brand-mark, button.danger { --on-fg: var(--modeler-white); }
+#main { --side-w: 360px; }
+body.three #main { --side-w: 340px; }
+.caret::after { content: none; }
+button.primary { background: var(--on); color: var(--on-fg); border-color: var(--on); }
+button.primary:hover:not(:disabled) { background: var(--on); filter: brightness(1.12); }
+button.danger { background: var(--bad-fill); border-color: var(--bad-fill); color: var(--on-fg); }
+button[role="radio"][aria-checked="true"] { background: var(--on); color: var(--on-fg); border-color: var(--on); text-shadow: .35px 0 currentColor, -.35px 0 currentColor; }
+button[role="radio"][aria-checked="true"]:hover:not(:disabled) { filter: brightness(1.12); background: var(--on); }
+input, textarea { font: inherit; color: var(--fg); } /* shell.css gives the buttons and selects the page's face; the fields of the Modeler too (else the browser's own, Arial 13.33 px) */
+[tabindex]:focus-visible, textarea:focus-visible { outline: 2px solid var(--orca-ring, var(--on)); outline-offset: 1px; }
+button.bb.ico:disabled, button:disabled { cursor: not-allowed; }
+
+/* toolbar: the viewers' bar (shell.css #bar, .grp, .bb); the Modeler adds its file name, the split button and the carets */
+#fname { font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto !important; min-width: 0; margin-left: var(--gap-2); }
+#bar .car { font-size: 10px; opacity: .7; margin-left: -2px; }
+#bar button.bb.ico .car { display: none; }
+.split { display: inline-flex; flex: none; }
+.split > button.bb { border-radius: calc(var(--radius) + 2px); }
+.split > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > button:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+.split > button:focus-visible { position: relative; z-index: 1; }
+#b-surface { min-width: 74px; }
+#b-surface .swap { --icon: 14px; opacity: .75; }
+body.narrow #bar { gap: 2px; padding: 6px 4px; }
+body.narrow #bar > .grp { gap: 2px; }
+body.narrow #bar .grp + .grp:not(:empty) { margin-left: 0; padding-left: 0; border-left: 0; } /* under 520 px the groups stand close, the dividers go */
+body.narrow #bar button.bb { padding: 0 6px; }
+body.narrow #bar button.bb.ico { width: 32px; padding: 0; }
+body.tiny #bar button.bb.ico { width: 28px; }
+body.tiny #b-surface { min-width: 46px; }
+body.tiny #b-surface > svg.i:first-child { display: none; } /* 320 px: the word of the toggle is enough, the symbol before it goes */
+body.tiny #b-surface .swap { display: none; } /* 320 px: no room for the arrows; the tip, the spoken name and the key W stay */
+body.narrow #fname { display: none; }
+#b-surface[data-mesh="true"] { background: var(--on); color: var(--on-fg); border-color: var(--on); text-shadow: .35px 0 currentColor, -.35px 0 currentColor; }
+#bar button.bb#b-surface[data-mesh="true"]:hover { background: var(--on); }
+
+/* the view (the card is shell.css's) */
+#stage { background: var(--view); }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#gl:active { cursor: grabbing; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dimlab { position: absolute; transform: translate(-50%, -50%); background: var(--card); border: 1px solid var(--dim); color: var(--dim); border-radius: 4px; padding: 1px 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#chips { position: absolute; left: 8px; top: 8px; right: 8px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; z-index: 4; }
+#chips .chip { position: static; max-width: none; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
+#chips .chip.ok { color: var(--ok); }
+#chips .chip.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+#chips .chip.bad { color: var(--bad); border-color: var(--bad); }
+#banner { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; padding: 6px 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); line-height: 1.4; }
+#banner.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+#banner.bad { color: var(--bad); border-color: var(--bad); }
+#stage.measuring #gl { cursor: crosshair; }
+body.narrow #stage { flex: 0 0 38%; min-height: 150px; }
+
+/* the empty view: the start page in the card, with the plugin's mark (only here) */
+#start { position: absolute; inset: 0; z-index: 5; background: var(--bg); overflow: auto; padding: var(--gap-5); display: flex; align-items: flex-start; justify-content: center; }
+.start-card { width: 100%; max-width: 560px; margin: auto; display: flex; flex-direction: column; gap: 10px; }
+.start-card .brand-mark { margin: 0 0 var(--gap-2); }
+#start h2 { margin: 0; font-size: var(--fs-xl); font-weight: 600; }
+#start .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.cards .card { text-align: left; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; white-space: normal; background: var(--card); }
+.cards .card small { color: var(--muted); }
+.dialog .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+
+/* side: one column with tabs (under 1200 px) */
+#side { flex: none; width: var(--side-w, 360px); max-width: 60%; display: flex; flex-direction: column; min-height: 0; background: var(--bg); overflow: hidden; }
+body.narrow #side { width: 100%; max-width: none; border-top: 1px solid var(--border); border-left: 0; flex: 1 1 auto; }
+#main.side-closed #side { display: none; }
+#tabs { flex: none; display: flex; padding: 0 var(--gap-2); border-bottom: 1px solid var(--border); background: var(--card); }
+body.tiny #tabs button { font-size: var(--fs-xs); padding: 8px 1px; } /* 320 px: the five names stay whole */
+#tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 8px 2px; border-bottom: 2px solid transparent; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#tabs button:hover:not(:disabled) { background: var(--accent); }
+#tabs button[aria-selected="true"] { border-bottom-color: var(--on); font-weight: 600; color: var(--on-text); background: transparent; text-shadow: none; }
+#tabs button:focus-visible { outline-offset: -3px; }
+.pane { flex: 1 1 auto; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.lead { color: var(--muted); margin: 0; line-height: 1.45; font-size: var(--fs-s); }
+code, .mono { font-family: var(--orca-font-mono, ui-monospace, Menlo, monospace); }
+
+/* three columns (from 1200 px): the Parameters card on the left, the others on the right, each a card with a head */
+body.three #tabs, body.three #pane { display: none; }
+body.three:not(.has-model) #side, body.three:not(.has-model) #b-panel { display: none; } /* no recipe yet: the start page has the whole width, and there is no sidebar to switch */
+body.three #side { overflow-x: hidden; overflow-y: auto; max-width: none; }
+body.three #col-l { width: var(--col-l-w); }
+section.card .row, .pane .row { flex-wrap: wrap; }
+section.card > .bd { display: flex; flex-direction: column; gap: 10px; }
+section.card .card-h { outline-offset: -2px; }
+.card .lead:first-child { margin-top: 0; }
+
+/* parameters */
+table.p { width: 100%; border-collapse: collapse; }
+table.p td { padding: 3px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+table.p td.l { width: 42%; }
+table.p td.l small { display: block; color: var(--muted); font-family: var(--orca-font-mono, ui-monospace, Menlo, monospace); font-size: var(--fs-xs); }
+table.p input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+table.p input[aria-invalid="true"] { border-color: var(--bad); }
+table.p td.u { width: 78px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+body.three table.p td.u { width: 64px; font-size: var(--fs-s); }
+tr.hl td { background: var(--on-soft); }
+td.err { color: var(--bad); font-size: var(--fs-s); }
+.row.end { justify-content: flex-end; }
+.row { gap: 8px; }
+
+/* features */
+.feat { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.fr { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); cursor: pointer; }
+.fr[aria-selected="true"] { border-color: var(--on); background: var(--on-soft); }
+.fr .n { width: 18px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.fr .t { flex: 1; min-width: 0; }
+.fr .t small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag.cut { color: var(--bad); }
+.tag.add { color: var(--ok); }
+.fr .tag, section.card .tag { white-space: nowrap; }
+
+/* check */
+table.kv { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.card table.kv { display: table; } /* shell.css gives .card .kv a grid (a definition list); here it is a real table */
+table.kv td { padding: 4px 2px; border-bottom: 1px solid var(--border); }
+table.kv td:last-child { text-align: right; }
+#c-weight, #c-weight-row td:last-child { white-space: nowrap; }
+.good { color: var(--ok); } .badc { color: var(--bad); font-weight: 600; } .warnc { color: var(--warn); }
+.note-box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; line-height: 1.45; }
+.card .note-box { background: var(--bg); }
+.note-box.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.note-box.bad { color: var(--bad); border-color: var(--bad); }
+.field { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.field input, .field select { width: 110px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; }
+.part-row { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; margin: 2px 0; }
+.part-row[aria-pressed="true"] small { color: inherit; }
+.part-card { margin: 8px 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.card .part-card { background: var(--bg); }
+
+/* recipe text */
+textarea#code { flex: 1 1 auto; width: 100%; min-height: 220px; resize: none; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; font: var(--fs-s)/1.4 var(--orca-font-mono, ui-monospace, Menlo, monospace); white-space: pre; tab-size: 2; color: var(--fg); }
+.card textarea#code { background: var(--bg); min-height: 200px; }
+textarea#code[aria-invalid="true"] { border-color: var(--bad); }
+.err { color: var(--bad); font-size: var(--fs-s); line-height: 1.4; }
+.err.notice { color: var(--warn); }
+
+/* menu, dialogs */
+.menu { position: fixed; z-index: 40; background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); box-shadow: var(--shadow); padding: 6px; min-width: 200px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 2px; }
+.menu button { text-align: left; border: 0; background: transparent; padding: 6px 8px; display: flex; justify-content: space-between; gap: 16px; }
+.menu button[aria-checked="true"]:not(:disabled):not([aria-disabled="true"]) { color: var(--on-text); background: var(--on-soft); }
+.menu button[aria-checked="true"]::before { content: "✓ "; }
+.menu button[role=menuitemcheckbox] { justify-content: flex-start; gap: 4px; }
+.menu button[role=menuitemcheckbox]::before { content: "☐ "; }
+.menu button[role=menuitemcheckbox][aria-checked="true"]::before { content: "☑ "; }
+.menu .menu-note { margin: 2px 8px 6px; max-width: 260px; color: var(--muted); font-size: var(--fs-s); line-height: 1.35; }
+.menu button small { color: var(--muted); }
+.menu button.unavailable { flex-direction: column; gap: 0; align-items: flex-start; }
+.menu button.unavailable > span { color: var(--muted); }
+.menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
+.check-row { display: flex; align-items: center; gap: 8px; }
+.check-row input { width: 16px; height: 16px; margin: 0; }
+.scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 10px; }
+.dialog { background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 2); box-shadow: var(--shadow); width: 540px; max-width: 100%; max-height: 100%; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.dialog h3 { margin: 0; font-size: var(--fs-l); font-weight: 600; }
+.seg { display: inline-flex; flex-wrap: wrap; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); margin: 0; }
+.seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+.keys dt { font-family: var(--orca-font-mono, ui-monospace, Menlo, monospace); }
+.keys dd { margin: 0; color: var(--muted); }
+#toast { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 6px 12px; border-radius: 999px; z-index: 60; max-width: 90%; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dialog-body { overflow-wrap: anywhere; }
+body.narrow .keys { grid-template-columns: 1fr; }
+
+/* the form of a step (Features tab) */
+.fform { display: flex; flex-direction: column; gap: 8px; }
+.fset { margin: 0; padding: 6px 8px 8px; border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.fset legend { padding: 0 4px; color: var(--muted); font-size: var(--fs-s); font-weight: 600; }
+.ffield { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; flex-wrap: wrap; }
+.ffield.col { align-items: flex-start; flex-direction: column; }
+.fl { color: var(--fg); flex: 1 1 110px; min-width: 0; }
+.fc { display: flex; gap: 6px; align-items: center; flex: 1 1 150px; justify-content: flex-end; flex-wrap: wrap; min-width: 0; }
+.fc.wrap { justify-content: flex-start; }
+.fc input[type="text"], .fc select { width: 100%; min-width: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.fc select { text-align: left; }
+.fc input[aria-invalid="true"] { border-color: var(--bad); }
+.fc.full { flex: none; width: 100%; justify-content: stretch; }
+.f3 { display: flex; flex-direction: column; flex: 1 1 0; min-width: 44px; }
+.f3 small { color: var(--muted); font-size: var(--fs-xs); text-align: right; }
+.echeck { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+
+/* measuring: the classes are the ones of the shared tool (shared/measure-*.js); the look of the list, the labels and the dialogs is shell.css's, the bar over the view is the Modeler's */
+#measure-bar { position: absolute; right: 8px; top: 44px; z-index: 7; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; max-width: calc(100% - 16px); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow); }
+#measure-bar .seg { display: inline-flex; }
+#measure-out { flex-basis: 100%; text-align: right; max-width: 320px; margin-left: auto; line-height: 1.35; color: var(--fg); }
+#measure-out div + div { color: var(--muted); }
+.measure-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+/* the status bar: the numbers of the shape (measured by the build), the version of the plugin */
+#status-slot { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; column-gap: var(--gap-2); height: 100%; overflow: hidden; font-variant-numeric: tabular-nums; }
+#status-slot .st-item { white-space: nowrap; line-height: 26px; }
+#status-slot .st-sep { opacity: .6; }
+#status-version { flex: none; margin-left: var(--gap-3); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+body.narrow #status-slot > :nth-child(n + 2) { display: none; } /* under 520 px the triangles are enough */
+
+.seg button.unavailable { color: var(--muted); }

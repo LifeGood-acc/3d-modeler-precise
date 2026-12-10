@@ -1,0 +1,18 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Enclosure with lid",
+  "params": {
+    "L": { "value": 70, "label": { "en": "Outer length", "de": "Länge außen" } },
+    "B": { "value": 45, "label": { "en": "Outer width", "de": "Breite außen" } },
+    "H": { "value": 28, "label": { "en": "Outer height", "de": "Höhe außen" } },
+    "wall": { "value": 2.4, "label": { "en": "Wall thickness", "de": "Wandstärke" } },
+    "lid": { "value": 2.4, "label": { "en": "Lid thickness", "de": "Deckeldicke" } }
+  },
+  "features": [
+    { "type": "extrude", "name": "Tub", "part": "Tub", "h": "H", "at": ["-(L/2 + 12)", 0, 0], "profile": { "kind": "rect", "w": "L", "h": "B" } },
+    { "type": "extrude", "op": "cut", "name": "Inside", "part": "Tub", "h": "H", "at": ["-(L/2 + 12)", 0, "wall"], "profile": { "kind": "rect", "w": "L", "h": "B", "offset": "-wall" } },
+    { "type": "extrude", "name": "Lid", "part": "Lid", "h": "lid", "at": ["L/2 + 12", 0, 0], "profile": { "kind": "rect", "w": "L", "h": "B" } }
+  ]
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>3D Modeler: extrude a profile</title>
+  <rect width="256" height="256" rx="56" fill="#059669"/>
+  <path d="M39 129 128 82 217 129 128 176Z" fill="#fff"/>
+  <path d="m39 129 89 47v48l-89-47Z" fill="#d4f5e9"/>
+  <path d="m128 176 89-47v48l-89 47Z" fill="#92debf"/>
+  <path d="M128 115V40m-24 24 24-24 24 24" fill="none" stroke="#059669" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M128 113V40m-24 24 24-24 24 24" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

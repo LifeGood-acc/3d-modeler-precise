@@ -1,0 +1,125 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "3d-modeler-precise",
+  "name": "3D Modeler Precise",
+  "version": "0.15.0",
+  "description": "Build solid parts from numbers. A recipe file (.3dparam: parameters and steps as plain JSON) becomes a closed 3D model you can see, measure, check for 3D printing and export as a copy (3MF, STL, GLB, OBJ, PLY). Change a number and the shape follows at once; an agent can write the recipe file and the editor takes it over. Fillets, chamfers, hollow bodies and STEP export use a precise kernel (OpenCascade, LGPL-2.1) that is loaded only when needed. Runs fully offline and asks for no permissions.",
+  "license": "MIT AND LGPL-2.1-only",
+  "icon": "editor/icon.png",
+  "cover": {
+    "path": "docs/images/cover.png",
+    "alt": "The Parameters tab shows Bolt count set to four beside the updated counterbored flange."
+  },
+  "screenshots": [
+    {
+      "path": "docs/images/params-light.png",
+      "alt": "The Length field reads 100 mm. The preview shows the longer plate with the four corner holes and central slot.",
+      "caption": "Set the plate length to 100 mm and check the new outline.",
+      "theme": "light"
+    },
+    {
+      "path": "docs/images/selection-dark.png",
+      "alt": "The enclosure body is highlighted in emerald beside its separate lid. The Check panel lists both parts and the printability results.",
+      "caption": "Select the enclosure body and inspect its dimensions and printability.",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/images/features-light.png",
+      "alt": "The bolt-hole step is selected on a flange with six counterbored holes. Its feature controls are open beside the model.",
+      "caption": "Select the bolt-hole step to inspect how the flange is cut.",
+      "theme": "light"
+    },
+    {
+      "path": "docs/images/check-dark.png",
+      "alt": "The Check panel shows the pipe clamp with its dimensions, volume and printability results.",
+      "caption": "Check dimensions and printability before exporting the clamp.",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/images/export-light.png",
+      "alt": "The export dialog shows a prepared flange mesh, its filename and size, and the Save as button.",
+      "caption": "Prepare a 3MF copy of the flange and save it through Orca.",
+      "theme": "light"
+    },
+    {
+      "path": "docs/images/recipe-light.png",
+      "alt": "The Recipe tab displays the editable JSON for a bracket with two slots beside its 3D preview.",
+      "caption": "Read or edit the recipe that defines the slotted bracket.",
+      "theme": "light"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "capabilities": [],
+  "contributes": {
+    "customEditors": [
+      {
+        "id": "modeler",
+        "title": "3D Modeler",
+        "extensions": [
+          ".3dparam"
+        ],
+        "entry": "editor/index.html",
+        "priority": "default",
+        "contentKind": "text",
+        "frame": "isolated"
+      }
+    ],
+    "panels": [
+      {
+        "id": "modeler",
+        "title": "3D Modeler",
+        "icon": "package",
+        "entry": "editor/panel.html"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "plate",
+        "title": "3D Modeler: Plate with holes",
+        "extension": ".3dparam",
+        "template": "editor/templates/plate.3dparam"
+      },
+      {
+        "id": "angle",
+        "title": "3D Modeler: Angle bracket",
+        "extension": ".3dparam",
+        "template": "editor/templates/angle.3dparam"
+      },
+      {
+        "id": "enclosure",
+        "title": "3D Modeler: Enclosure with lid",
+        "extension": ".3dparam",
+        "template": "editor/templates/enclosure.3dparam"
+      },
+      {
+        "id": "spacer",
+        "title": "3D Modeler: Spacer",
+        "extension": ".3dparam",
+        "template": "editor/templates/spacer.3dparam"
+      },
+      {
+        "id": "gear",
+        "title": "3D Modeler: Gear blank",
+        "extension": ".3dparam",
+        "template": "editor/templates/gear-blank.3dparam"
+      },
+      {
+        "id": "flange",
+        "title": "3D Modeler: Bolt-circle flange",
+        "extension": ".3dparam",
+        "template": "editor/templates/flange.3dparam"
+      },
+      {
+        "id": "rounded-box",
+        "title": "3D Modeler Precise: Rounded box",
+        "extension": ".3dparam",
+        "template": "editor/templates/rounded-box.3dparam"
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Angle bracket",
+  "params": {
+    "a": { "value": 60, "label": { "en": "Leg A", "de": "Schenkel A" } },
+    "b": { "value": 40, "label": { "en": "Leg B", "de": "Schenkel B" } },
+    "w": { "value": 30, "label": { "en": "Width", "de": "Breite" } },
+    "t": { "value": 4, "label": { "en": "Sheet thickness", "de": "Blechdicke" } },
+    "hole_d": { "value": 5, "label": { "en": "Hole diameter", "de": "Lochdurchmesser" } },
+    "gap": { "value": "w - 12", "label": { "en": "Distance between holes", "de": "Abstand der Löcher" } }
+  },
+  "features": [
+    {
+      "type": "extrude", "name": "L profile", "h": "w", "at": [0, "w/2", 0], "rotate": [90, 0, 0],
+      "profile": { "kind": "polygon", "points": [[0, 0], ["a", 0], ["a", "t"], ["t", "t"], ["t", "b + t"], [0, "b + t"]] }
+    },
+    {
+      "type": "hole", "name": "Holes in leg A", "d": "hole_d", "z": "t",
+      "at": ["a*0.6", "-gap/2", 0], "pattern": { "kind": "linear", "n": [1, 2], "d": [0, "gap"] }
+    },
+    {
+      "type": "hole", "name": "Holes in leg B", "d": "hole_d", "depth": "through", "rotate": [0, 90, 0],
+      "at": [0, 0, "t + b*0.6"], "positions": [["t", "-gap/2"], ["t", "gap/2"]]
+    }
+  ]
+}

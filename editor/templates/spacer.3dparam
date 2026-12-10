@@ -1,0 +1,16 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Spacer",
+  "params": {
+    "od": { "value": 12, "label": { "en": "Outer diameter", "de": "Außendurchmesser" } },
+    "m": { "value": 4, "label": { "en": "Screw (M)", "de": "Schraube (M)" } },
+    "id": { "value": "m * 1.1", "label": { "en": "Bore", "de": "Bohrung" } },
+    "h": { "value": 15, "label": { "en": "Height", "de": "Höhe" } }
+  },
+  "features": [
+    { "type": "cylinder", "name": "Tube", "d": "od", "h": "h" },
+    { "type": "hole", "name": "Bore through", "d": "id", "depth": "through" }
+  ]
+}

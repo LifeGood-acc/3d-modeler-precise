@@ -1,0 +1,14 @@
+{
+  "format": "3dparam", "version": 1, "unit": "mm", "name": "Pipe clamp half",
+  "params": {
+    "pipe_d": 22, "wall": 3, "width": 14, "ear": 10, "screw_d": 4.2,
+    "r_out": { "value": "pipe_d/2 + wall", "label": "Outer radius" }
+  },
+  "features": [
+    { "type": "cylinder", "name": "Ring", "d": "2*r_out", "h": "width" },
+    { "type": "box", "name": "Flange (both sides)", "size": ["ear + 1", "wall", "width"], "at": ["r_out + ear/2", "wall/2", 0], "mirror": "x" },
+    { "type": "cylinder", "op": "cut", "name": "Pipe bore", "d": "pipe_d", "h": "width + 2", "at": [0, 0, -1] },
+    { "type": "box", "op": "cut", "name": "Other half off", "size": ["2*r_out + 2*ear + 4", "r_out + 2", "width + 2"], "at": [0, "-(r_out + 2)/2", -1] },
+    { "type": "cylinder", "op": "cut", "name": "Screw holes", "d": "screw_d", "h": "wall + 2", "rotate": [90, 0, 0], "at": ["r_out + ear/2 + 0.5", "wall + 1", "width/2"], "mirror": "x" }
+  ]
+}

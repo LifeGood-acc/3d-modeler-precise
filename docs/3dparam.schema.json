@@ -1,0 +1,2267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "3D Modeler recipe (.3dparam)",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "features"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "3dparam"
+    },
+    "version": {
+      "const": 1
+    },
+    "unit": {
+      "const": "mm"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "engine": {
+      "enum": [
+        "auto",
+        "mesh",
+        "precise"
+      ],
+      "default": "auto",
+      "description": "auto: the precise kernel only when a fillet, chamfer or shell step needs it"
+    },
+    "params": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+        "not": {
+          "enum": [
+            "__proto__",
+            "constructor",
+            "prototype"
+          ]
+        }
+      },
+      "maxProperties": 200,
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 200
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "label": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  {
+                    "type": "object",
+                    "description": "one text per language",
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "propertyNames": {
+                      "pattern": "^[a-z]{2}$"
+                    },
+                    "maxProperties": 8
+                  }
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "unit": {
+                "enum": [
+                  "mm",
+                  "deg",
+                  "count"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "features": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "size"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "box"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "op": {
+                "enum": [
+                  "add",
+                  "cut",
+                  "intersect"
+                ],
+                "default": "add"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotate": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "positions": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "maxItems": 2000
+              },
+              "mirror": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "pattern": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "linear"
+                      },
+                      "n": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "d": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circular"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "angle": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "center": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "size": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "d",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "cylinder"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "op": {
+                "enum": [
+                  "add",
+                  "cut",
+                  "intersect"
+                ],
+                "default": "add"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotate": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "positions": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "maxItems": 2000
+              },
+              "mirror": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "pattern": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "linear"
+                      },
+                      "n": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "d": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circular"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "angle": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "center": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "d": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "h": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "d2": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "segments": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "d"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "sphere"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "op": {
+                "enum": [
+                  "add",
+                  "cut",
+                  "intersect"
+                ],
+                "default": "add"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotate": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "positions": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "maxItems": 2000
+              },
+              "mirror": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "pattern": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "linear"
+                      },
+                      "n": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "d": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circular"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "angle": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "center": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "d": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "segments": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "profile",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "extrude"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "op": {
+                "enum": [
+                  "add",
+                  "cut",
+                  "intersect"
+                ],
+                "default": "add"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotate": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "positions": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "maxItems": 2000
+              },
+              "mirror": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "pattern": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "linear"
+                      },
+                      "n": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "d": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circular"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "angle": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "center": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "profile": {
+                "description": "a 2D outline; every kind may carry \"offset\" (mm, negative = inward)",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "w",
+                      "h"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "rect"
+                      },
+                      "w": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "h": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "r": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "d"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circle"
+                      },
+                      "d": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "segments": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "length",
+                      "width"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "slot"
+                      },
+                      "length": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "width": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n",
+                      "d"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "ngon"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "d": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "points"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "polygon"
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            ]
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "minItems": 3,
+                        "maxItems": 1000
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "h": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "profile"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "revolve"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "op": {
+                "enum": [
+                  "add",
+                  "cut",
+                  "intersect"
+                ],
+                "default": "add"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotate": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "positions": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "maxItems": 2000
+              },
+              "mirror": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "pattern": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "linear"
+                      },
+                      "n": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "d": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circular"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "angle": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "center": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "profile": {
+                "description": "a 2D outline; every kind may carry \"offset\" (mm, negative = inward)",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "w",
+                      "h"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "rect"
+                      },
+                      "w": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "h": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "r": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "d"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circle"
+                      },
+                      "d": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "segments": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "length",
+                      "width"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "slot"
+                      },
+                      "length": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "width": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n",
+                      "d"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "ngon"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "d": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "points"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "polygon"
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            ]
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "minItems": 3,
+                        "maxItems": 1000
+                      },
+                      "offset": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "angle": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "d"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "hole"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "op": {
+                "const": "cut",
+                "description": "a hole always cuts; leave \"op\" out"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotate": {
+                "type": "array",
+                "items": {
+                  "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "positions": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "maxItems": 2000
+              },
+              "mirror": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "pattern": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "linear"
+                      },
+                      "n": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "d": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "n"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "circular"
+                      },
+                      "n": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "angle": {
+                        "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        ]
+                      },
+                      "center": {
+                        "type": "array",
+                        "items": {
+                          "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "d": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "depth": {
+                "oneOf": [
+                  {
+                    "const": "through"
+                  },
+                  {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  }
+                ]
+              },
+              "z": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "counterbore": {
+                "type": "object",
+                "required": [
+                  "d",
+                  "depth"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "d": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "depth": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  }
+                }
+              },
+              "countersink": {
+                "type": "object",
+                "required": [
+                  "d"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "d": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  },
+                  "angle": {
+                    "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "radius"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "fillet"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "radius": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "edges": {
+                "description": "which edges: a rule or a list of rules (only sharp edges are taken)",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "all",
+                      "outer",
+                      "inner",
+                      "top",
+                      "bottom",
+                      "holes",
+                      "parallel-x",
+                      "parallel-y",
+                      "parallel-z"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "all",
+                        "outer",
+                        "inner",
+                        "top",
+                        "bottom",
+                        "holes",
+                        "parallel-x",
+                        "parallel-y",
+                        "parallel-z"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 8
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "size"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "chamfer"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "size": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "edges": {
+                "description": "which edges: a rule or a list of rules (only sharp edges are taken)",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "all",
+                      "outer",
+                      "inner",
+                      "top",
+                      "bottom",
+                      "holes",
+                      "parallel-x",
+                      "parallel-y",
+                      "parallel-z"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "all",
+                        "outer",
+                        "inner",
+                        "top",
+                        "bottom",
+                        "holes",
+                        "parallel-x",
+                        "parallel-y",
+                        "parallel-z"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 8
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "thickness"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "shell"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "part": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "steps with the same part name build one separate body; the first step of each part must add material"
+              },
+              "thickness": {
+                "description": "a number in mm, or an expression (text of at most 200 characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "open": {
+                "enum": [
+                  "top",
+                  "bottom"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "print": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minWall": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "density": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 30
+        },
+        "material": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "overhang": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 80,
+          "description": "degrees from the vertical beyond which a downward face is reported as an overhang (default 45)"
+        }
+      }
+    }
+  },
+  "$comment": "top-level keys: format, version, unit, name, engine, params, features, print. The first feature must add material (not a hole, not a modifier). Z is up; the base of a box or cylinder stands on z = 0, centred in x and y."
+}

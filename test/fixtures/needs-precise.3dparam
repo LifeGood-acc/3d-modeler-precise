@@ -1,0 +1,20 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Rounded box",
+  "params": {
+    "L": { "value": 70, "label": { "en": "Outer length", "de": "Länge außen" } },
+    "B": { "value": 45, "label": { "en": "Outer width", "de": "Breite außen" } },
+    "H": { "value": 28, "label": { "en": "Outer height", "de": "Höhe außen" } },
+    "corner": { "value": 6, "label": { "en": "Corner radius", "de": "Eckenradius" } },
+    "edge": { "value": 3, "label": { "en": "Bottom edge radius", "de": "Radius der Bodenkanten" } },
+    "wall": { "value": 2.4, "label": { "en": "Wall thickness", "de": "Wandstärke" } }
+  },
+  "features": [
+    { "type": "box", "name": "Block", "size": ["L", "B", "H"] },
+    { "type": "fillet", "name": "Rounded corners", "radius": "corner", "edges": "parallel-z" },
+    { "type": "fillet", "name": "Rounded bottom", "radius": "edge", "edges": "bottom" },
+    { "type": "shell", "name": "Hollow, open at the top", "thickness": "wall", "open": "top" }
+  ]
+}

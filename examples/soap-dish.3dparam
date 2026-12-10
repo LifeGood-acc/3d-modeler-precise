@@ -1,0 +1,11 @@
+{
+  "format": "3dparam", "version": 1, "unit": "mm", "name": "Soap dish (precise kernel)",
+  "params": { "length": 110, "width": 75, "height": 22, "corner": 14, "wall": 2.4 },
+  "features": [
+    { "type": "box", "name": "Block", "size": ["length", "width", "height"] },
+    { "type": "fillet", "name": "Round the corners", "radius": "corner", "edges": "parallel-z" },
+    { "type": "fillet", "name": "Round the bottom", "radius": "wall*1.5", "edges": "bottom" },
+    { "type": "shell", "name": "Hollow, open at the top", "thickness": "wall", "open": "top" },
+    { "type": "chamfer", "name": "Soften the rim", "size": 0.6, "edges": "top" }
+  ]
+}
