@@ -1,6 +1,6 @@
 # Vendored third-party files
 
-Every file below `editor/vendor/` is a third-party file that this project does **not** write. Each one is a copy of a file in a pinned npm package, except where a note says otherwise. This page lists, for every such file, where it comes from, its version, its license, its size and its SHA-256, and how to verify and rebuild it. Sizes and SHA-256 values were measured on the files of this folder (version 0.14.0) and agree with `dev/vendor.json`; `node dev/gen-vendored.mjs --check` (run by a unit test) fails when this page and the files drift apart.
+Every file below `editor/vendor/` is a third-party file that this project does **not** write. Each one is a copy of a file in a pinned npm package, except where a note says otherwise. This page lists, for every such file, where it comes from, its version, its license, its size and its SHA-256, and how to verify and rebuild it. Sizes and SHA-256 values were measured on the files of this folder (version 0.14.1) and agree with `dev/vendor.json`; `node dev/gen-vendored.mjs --check` (run by a unit test) fails when this page and the files drift apart.
 
 ## Verify and rebuild
 

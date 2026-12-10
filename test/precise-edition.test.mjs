@@ -145,8 +145,14 @@ test('second plugin id: its own id and name, the license of the precise kernel, 
   assert.equal(m.license, 'MIT AND LGPL-2.1-only')
   assert.ok(m.contributes.newFiles.some((n) => n.id === 'rounded-box'))
   for (const n of m.contributes.newFiles) assert.ok(readFileSync(here('../' + n.template), 'utf8').length > 10, n.template)
-  assert.equal(m.version, '0.15.0')
-  assert.match(readFileSync(here('../PRECISE-EDITION.md'), 'utf8'), /3D Modeler Precise 0\.15\.0/)
+  assert.equal(m.version, '0.15.1')
+  assert.match(readFileSync(here('../PRECISE-EDITION.md'), 'utf8'), /3D Modeler Precise 0\.15\.1/)
+  // item 1196: editor and panel carry the edition's name (ids stay 'modeler', Orca keys them per plugin); a short description that says to install only one
+  for (const c of [...m.contributes.customEditors, ...m.contributes.panels]) assert.deepEqual([c.id, c.title], ['modeler', '3D Modeler Precise'])
+  assert.ok(m.description.length >= 200 && m.description.length <= 250, `the description has ${m.description.length} characters`)
+  assert.match(m.description, /Install this or 3D Modeler, not both: both open \.3dparam\./)
+  assert.equal(readFileSync(here('../CHANGELOG.md'), 'utf8').match(/^## (\d+\.\d+\.\d+)/m)[1], m.version, 'the newest changelog entry is this version')
+  assert.ok(readFileSync(here('../README.md'), 'utf8').includes('https://github.com/LifeGood-acc/3d-modeler)'), 'the README links the small edition')
 })
 
 test('the kernel module is raw WebAssembly in parts of at most 16 MiB (item 1187): the worker loads the parts list, the texts name it, no .gz anywhere', () => {

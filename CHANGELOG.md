@@ -2,6 +2,16 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
+## 0.15.1
+
+Release notes: `RELEASE-NOTES-0.15.1.md`.
+
+- **Easy to tell apart from the small edition:** the icon has an amber **P** badge (every other pixel is the icon of 3D Modeler), and the editor and the panel are called **3D Modeler Precise** instead of "3D Modeler". Their internal ids stay `modeler`: Orca keys them by plugin, so they never clash with the small edition, and a file keeps the editor picked for it.
+- **Install only one of the two:** both plugins open `.3dparam` files. The description and the README say so and link the small edition, 3D Modeler (https://github.com/LifeGood-acc/3d-modeler).
+- **Shorter description** in the catalog (242 characters instead of 497).
+- **From the small edition 0.14.1:** its agent guide names this plugin as the precise edition.
+- The precise kernel, the recipes and the permissions are unchanged: `sandboxed-ui`, no capabilities, no network, no `eval`.
+
 ## 0.15.0
 
 First release of the precise edition. Release notes: `RELEASE-NOTES-0.15.0.md`.

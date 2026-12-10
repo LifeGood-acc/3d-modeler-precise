@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "3d-modeler-precise",
   "name": "3D Modeler Precise",
-  "version": "0.15.0",
-  "description": "Build solid parts from numbers. A recipe file (.3dparam: parameters and steps as plain JSON) becomes a closed 3D model you can see, measure, check for 3D printing and export as a copy (3MF, STL, GLB, OBJ, PLY). Change a number and the shape follows at once; an agent can write the recipe file and the editor takes it over. Fillets, chamfers, hollow bodies and STEP export use a precise kernel (OpenCascade, LGPL-2.1) that is loaded only when needed. Runs fully offline and asks for no permissions.",
+  "version": "0.15.1",
+  "description": "Build solid parts from numbers: a .3dparam recipe becomes a closed 3D model to check and export, also as STEP. Precise edition: fillets, chamfers and shells via OpenCascade (LGPL-2.1). Install this or 3D Modeler, not both: both open .3dparam.",
   "license": "MIT AND LGPL-2.1-only",
   "icon": "editor/icon.png",
   "cover": {
@@ -59,7 +59,7 @@
     "customEditors": [
       {
         "id": "modeler",
-        "title": "3D Modeler",
+        "title": "3D Modeler Precise",
         "extensions": [
           ".3dparam"
         ],
@@ -72,7 +72,7 @@
     "panels": [
       {
         "id": "modeler",
-        "title": "3D Modeler",
+        "title": "3D Modeler Precise",
         "icon": "package",
         "entry": "editor/panel.html"
       }
