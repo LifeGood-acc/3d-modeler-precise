@@ -1,6 +1,6 @@
 {
   "name": "3d-modeler-precise",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "private": true,
   "description": "Build and test tooling for the small edition of the 3D Modeler plugin for Orca. The plugin itself needs no build step to run; npm is only used to fetch the third-party files in editor/vendor.",
   "license": "MIT AND LGPL-2.1-only",

@@ -145,8 +145,8 @@ test('second plugin id: its own id and name, the license of the precise kernel, 
   assert.equal(m.license, 'MIT AND LGPL-2.1-only')
   assert.ok(m.contributes.newFiles.some((n) => n.id === 'rounded-box'))
   for (const n of m.contributes.newFiles) assert.ok(readFileSync(here('../' + n.template), 'utf8').length > 10, n.template)
-  assert.equal(m.version, '0.15.1')
-  assert.match(readFileSync(here('../PRECISE-EDITION.md'), 'utf8'), /3D Modeler Precise 0\.15\.1/)
+  assert.equal(m.version, '0.15.2')
+  assert.match(readFileSync(here('../PRECISE-EDITION.md'), 'utf8'), /3D Modeler Precise 0\.15\.2/)
   // item 1196: editor and panel carry the edition's name (ids stay 'modeler', Orca keys them per plugin); a short description that says to install only one
   for (const c of [...m.contributes.customEditors, ...m.contributes.panels]) assert.deepEqual([c.id, c.title], ['modeler', '3D Modeler Precise'])
   assert.ok(m.description.length >= 200 && m.description.length <= 250, `the description has ${m.description.length} characters`)
@@ -155,41 +155,81 @@ test('second plugin id: its own id and name, the license of the precise kernel, 
   assert.ok(readFileSync(here('../README.md'), 'utf8').includes('https://github.com/LifeGood-acc/3d-modeler)'), 'the README links the small edition')
 })
 
-test('the kernel module is raw WebAssembly in parts of at most 16 MiB (item 1187): the worker loads the parts list, the texts name it, no .gz anywhere', () => {
+test('the kernel module is raw WebAssembly, two modules of at most 16 MiB (items 1187, 1206): the worker loads the parts list, the texts name it, no .gz anywhere', () => {
   const w = readFileSync(here('../editor/worker-precise.js'), 'utf8') + readFileSync(here('../editor/src/kernel-parts.js'), 'utf8') // the worker loads through kernel-parts.js
   assert.match(w, /'\.\/vendor\/occt\/'/)
   assert.match(w, /PARTS_MANIFEST = 'replicad_single\.parts\.json'/)
   assert.match(w, /crypto\.subtle\.digest\('SHA-256'/)
   assert.doesNotMatch(w, /\.wasm\.gz|DecompressionStream|replicad_single\.wasm'\)/)
   for (const lang of ['de', 'en']) {
-    assert.match(STRINGS[lang].about_swap, /replicad_single\.wasm, .*replicad_single\.parts\.json; tools\/split-kernel\.mjs/)
-    assert.doesNotMatch(STRINGS[lang].about_swap + STRINGS[lang].about_offer, /\.wasm\.gz|QUELLANGEBOT|LIZENZEN/)
+    assert.match(STRINGS[lang].about_swap, /replicad_single\.wasm, .*WebAssembly.*replicad_single\.parts\.json; tools\/split-kernel\.mjs/)
+    assert.doesNotMatch(STRINGS[lang].about_swap + STRINGS[lang].about_offer, /\.wasm\.gz|QUELLANGEBOT|LIZENZEN|in Teilen|in parts/)
   }
   const m = JSON.parse(readFileSync(here('../editor/vendor/occt/replicad_single.parts.json'), 'utf8'))
-  assert.ok(m.parts.length >= 2 && m.bytes > 16 * 1024 * 1024)
-  for (const p of m.parts) assert.ok(readFileSync(here('../editor/vendor/occt/' + p.file)).length <= 16 * 1024 * 1024, p.file)
+  assert.ok(m.parts.length === 2 && m.bytes > 16 * 1024 * 1024)
+  for (const p of m.parts) {
+    const b = readFileSync(here('../editor/vendor/occt/' + p.file))
+    assert.ok(b.length <= 16 * 1024 * 1024, p.file)
+    assert.ok(WebAssembly.validate(b), `${p.file} is a whole WebAssembly module`)
+  }
 })
 
-test('tools/split-kernel.mjs: parts and back give the same bytes, every part at most 15 MiB; a changed part, a foreign file name and a non-module are refused', async () => {
-  const { splitKernel, writeKernel, joinKernel, PART_BYTES } = await import('../tools/split-kernel.mjs')
+test('tools/split-kernel.mjs: two valid modules of at most 15 MiB that start as the whole module does; the same bytes every time; a changed part, a foreign file, a module it cannot split are refused', async () => {
+  const { splitKernel, writeKernel, readKernel, PART_BYTES } = await import('../tools/split-kernel.mjs')
+  const { instantiateKernel } = await import('../editor/src/kernel-parts.js')
   const { mkdtempSync, writeFileSync, rmSync, readdirSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
+  // a small module of the shape the tool knows (table, memory, exports), with function bodies large enough that it must split: f(x) = x + k for k = 0..n-1,
+  // each body padded with nops; "sum" calls every one, so the moved bodies are reached through the main module's forwarding table
+  const uleb = (n) => { const o = []; do { let b = n & 0x7f; n >>>= 7; if (n) b |= 0x80; o.push(b) } while (n); return o }
+  const sec = (id, body) => [id, ...uleb(body.length), ...body]
+  const vec = (items) => [...uleb(items.length), ...items.flat()]
+  const str = (s) => [...uleb(s.length), ...Buffer.from(s)]
+  const n = 40
+  const pad = Math.ceil((PART_BYTES * 1.4) / n)
+  const types = sec(1, vec([[0x60, 1, 0x7f, 1, 0x7f], [0x60, 0, 1, 0x7f]]))
+  const funcs = sec(3, vec([...Array.from({ length: n }, () => [0]), [1]]))
+  const table = sec(4, vec([[0x70, 0, 0]]))
+  const memory = sec(5, vec([[0, 1]]))
+  const exports = sec(7, vec([[...str('sum'), 0, ...uleb(n)], [...str('memory'), 2, 0]]))
+  const body = (k) => { const tail = [0x20, 0, 0x41, ...uleb(k), 0x6a, 0x0b]; const b = Buffer.alloc(pad, 0x01); b[0] = 0; Buffer.from(tail).copy(b, pad - tail.length); return Buffer.concat([Buffer.from(uleb(pad)), b]) }
+  const sum = (() => { const b = [0]; for (let k = 0; k < n; k++) { b.push(0x41, ...uleb(1), 0x10, ...uleb(k)); if (k) b.push(0x6a) } b.push(0x0b); return [...uleb(b.length), ...b] })()
+  const codeBody = Buffer.concat([Buffer.from(uleb(n + 1)), ...Array.from({ length: n }, (_, k) => body(k)), Buffer.from(sum)])
+  const code = Buffer.concat([Buffer.from([10, ...uleb(codeBody.length)]), codeBody])
+  const mod = Buffer.concat([Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...funcs, ...table, ...memory, ...exports]), code])
+  assert.ok(WebAssembly.validate(mod) && mod.length > PART_BYTES)
+  const want = (n * (n - 1)) / 2 + n
+  assert.equal((await WebAssembly.instantiate(mod)).instance.exports.sum(), want)
+
   const dir = mkdtempSync(join(tmpdir(), 'split-kernel-'))
   try {
-    const mod = Buffer.alloc(2 * PART_BYTES + 5, 7)
-    mod.writeUInt32BE(0x0061736d, 0)
     writeFileSync(join(dir, 'replicad_single.9.wasm'), 'an old part') // a part of an earlier build is removed
     writeFileSync(join(dir, 'replicad_single.js'), 'glue') // anything else stays
     const m = writeKernel(dir, mod)
-    assert.deepEqual(m.parts.map((p) => p.bytes), [PART_BYTES, PART_BYTES, 5])
-    assert.deepEqual(readdirSync(dir).sort(), ['replicad_single.1.wasm', 'replicad_single.2.wasm', 'replicad_single.3.wasm', 'replicad_single.js', 'replicad_single.parts.json'])
-    assert.ok(joinKernel(dir).equals(mod))
-    writeFileSync(join(dir, 'replicad_single.2.wasm'), Buffer.alloc(PART_BYTES, 8))
-    assert.throws(() => joinKernel(dir), /do not match/)
-    writeFileSync(join(dir, 'replicad_single.parts.json'), JSON.stringify({ ...m, parts: [{ file: '../x.wasm' }] }))
-    assert.throws(() => joinKernel(dir), /no valid list/)
+    assert.deepEqual(m.parts.map((p) => p.role), ['main', 'moved'])
+    assert.deepEqual(readdirSync(dir).sort(), ['replicad_single.1.wasm', 'replicad_single.2.wasm', 'replicad_single.js', 'replicad_single.parts.json'])
+    const parts = readKernel(dir)
+    for (const p of parts) {
+      assert.ok(p.length <= PART_BYTES)
+      assert.equal(p.readUInt32BE(0), 0x0061736d)
+      assert.ok(WebAssembly.validate(p))
+    }
+    assert.ok(splitKernel(mod).parts.every((p, k) => p.bytes.equals(parts[k])), 'the same module gives the same parts')
+    const main = await instantiateKernel({ parts, link: m.link }, {})
+    assert.equal(main.instance.exports.sum(), want, 'the two modules together compute what the whole module computes')
+    await assert.rejects(WebAssembly.instantiate(parts[1], {}), 'the moved module does not start alone')
+
+    writeFileSync(join(dir, 'replicad_single.2.wasm'), Buffer.from(parts[1]).fill(8, 100, 101))
+    assert.throws(() => readKernel(dir), /does not match/)
+    writeFileSync(join(dir, 'replicad_single.parts.json'), JSON.stringify({ ...m, parts: [{ ...m.parts[0], file: '../x.wasm' }] }))
+    assert.throws(() => readKernel(dir), /no valid list/)
+    writeFileSync(join(dir, 'replicad_single.parts.json'), JSON.stringify({ ...m, parts: [...m.parts].reverse() }))
+    assert.throws(() => readKernel(dir), /no valid list/)
     assert.throws(() => splitKernel(Buffer.from('not wasm')), /not a WebAssembly module/)
+    const started = Buffer.concat([mod.subarray(0, 8 + types.length + funcs.length + table.length + memory.length + exports.length), Buffer.from(sec(8, [n])), code])
+    // (a start section is refused when the module is read, whatever function it names)
+    assert.throws(() => splitKernel(started), /start function/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -1,7 +1,8 @@
-// The precise calculation worker (module worker): replicad on OpenCascade (22,942,327 bytes of raw WebAssembly, the unchanged npm file), loaded the first time a recipe needs it.
-// The module ships raw in parts (editor/vendor/occt/replicad_single.<n>.wasm, listed in replicad_single.parts.json, made by tools/split-kernel.mjs): the Orca
-// catalog takes no .gz file and Orca serves a WebAssembly file of at most 16 MiB to a frame (item 1187). src/kernel-parts.js puts the parts together and
-// checks the SHA-256 of the whole module before it starts; a damaged module is the error 'kernelbroken', one that does not start 'kernelstart'.
+// The precise calculation worker (module worker): replicad on OpenCascade (the npm module of 22,942,327 bytes of raw WebAssembly), loaded the first time a recipe needs it.
+// The module ships as two linked WebAssembly modules (editor/vendor/occt/replicad_single.<n>.wasm, listed in replicad_single.parts.json, made by
+// tools/split-kernel.mjs, items 1187 and 1206): the Orca catalog takes no .gz file and no file that is not what its name says, and Orca serves a
+// WebAssembly file of at most 16 MiB to a frame. src/kernel-parts.js checks the SHA-256 of each part before it starts them; a damaged module is the
+// error 'kernelbroken', one that does not start 'kernelstart'.
 // Same protocol as worker.js (src/worker-handler.js), plus { type: 'step' } with the STEP bytes of the last built shape, and progress messages
 // { type: 'progress', phase: 'download' | 'start', loaded, total } while the module loads.
 import opencascade from './vendor/occt/replicad_single.js'
@@ -9,7 +10,7 @@ import * as R from './vendor/replicad/replicad.js'
 import { checkRecipe, planRecipe } from './src/recipe.js'
 import { buildPlanOcc, resultOfOcc, stepBytes } from './src/kernel-occt.js'
 import { createHandler } from './src/worker-handler.js'
-import { kernelStart, loadKernelBytes } from './src/kernel-parts.js'
+import { instantiateKernel, kernelStart, loadKernelParts } from './src/kernel-parts.js'
 
 let oc = null
 let loading = null
@@ -19,8 +20,9 @@ function load() {
   loading ??= (async () => {
     try {
       const t0 = performance.now()
-      const bytes = await loadKernelBytes(fetch, new URL('./vendor/occt/', import.meta.url).href, (loaded, total) => self.postMessage({ type: 'progress', phase: 'download', loaded, total }))
-      self.postMessage({ type: 'progress', phase: 'start', loaded: bytes.length, total: bytes.length })
+      const kernel = await loadKernelParts(fetch, new URL('./vendor/occt/', import.meta.url).href, (loaded, total) => self.postMessage({ type: 'progress', phase: 'download', loaded, total }))
+      const wasmBytes = kernel.parts.reduce((a, p) => a + p.length, 0)
+      self.postMessage({ type: 'progress', phase: 'start', loaded: wasmBytes, total: wasmBytes })
       const t1 = performance.now()
       try {
         let refuse
@@ -29,7 +31,7 @@ function load() {
           opencascade({
             print() {},
             printErr() {},
-            instantiateWasm: (imports, done) => void WebAssembly.instantiate(bytes, imports).then((res) => done(res.instance, res.module), refuse)
+            instantiateWasm: (imports, done) => void instantiateKernel(kernel, imports).then((res) => done(res.instance, res.module), refuse)
           }),
           refused
         ])
@@ -37,7 +39,7 @@ function load() {
         throw kernelStart(e)
       }
       R.setOC(oc)
-      return { fetchMs: t1 - t0, instantiateMs: performance.now() - t1, wasmBytes: bytes.length }
+      return { fetchMs: t1 - t0, instantiateMs: performance.now() - t1, wasmBytes }
     } catch (e) {
       loading = null // a failed load can be retried by the next message
       throw e

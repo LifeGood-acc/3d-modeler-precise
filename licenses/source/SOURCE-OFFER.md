@@ -2,7 +2,7 @@
 
 Contact for the offer: `https://github.com/LifeGood-acc/3d-modeler/issues`
 
-This is the offer of source for the LGPL-2.1 parts of 3D Modeler Precise: the OpenCascade module `editor/vendor/occt/replicad_single.wasm` (shipped in parts `replicad_single.<n>.wasm`) and its glue
+This is the offer of source for the LGPL-2.1 parts of 3D Modeler Precise: the OpenCascade module `editor/vendor/occt/replicad_single.wasm` (shipped as two WebAssembly modules `replicad_single.<n>.wasm`, made by `tools/split-kernel.mjs`) and its glue
 `editor/vendor/occt/replicad_single.js` (Open CASCADE Technology 8.0.1 through `replicad-opencascadejs` 1.2.1, LGPL-2.1 with the Open CASCADE exception 1.0).
 No e-mail address is given on purpose: the contact is the issue list of the public repository named above.
 

@@ -5,7 +5,7 @@ library through its public JavaScript API (`editor/src/kernel-occt.js`, `editor/
 
 | Part | Where it is here | License | Source |
 | --- | --- | --- | --- |
-| **OpenCascade build for replicad** (the WebAssembly module with Open CASCADE Technology 8.0.1 inside; the Emscripten glue) | `editor/vendor/occt/replicad_single.<n>.wasm` with `replicad_single.parts.json` (the module in parts; put together, the unchanged npm file `dist/replicad_single.wasm`, SHA-256 `a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9`), `editor/vendor/occt/replicad_single.js` (the glue, **modified**, see below); the unmodified glue is `licenses/original/replicad_single-1.2.1.js` | **LGPL-2.1-only** with the Open CASCADE exception 1.0 (`licenses/LICENSE-LGPL-2.1.txt`, `licenses/OCCT-LGPL-EXCEPTION-1.0.txt`) | npm package `replicad-opencascadejs@1.2.1` (sgenoud/replicad, `packages/replicad-opencascadejs`, git commit `5e4ad9bb5a35bb9ae0571e91c25fa1897ba0570c`); build configuration: `licenses/source/replicad-opencascadejs-build/` (the three files of `build-source/` at that commit) |
+| **OpenCascade build for replicad** (the WebAssembly module with Open CASCADE Technology 8.0.1 inside; the Emscripten glue) | `editor/vendor/occt/replicad_single.<n>.wasm` with `replicad_single.parts.json` (the npm file `dist/replicad_single.wasm`, SHA-256 `a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9`, split by `tools/split-kernel.mjs` (MIT, in this plugin) into two complete WebAssembly modules: the main module keeps every function and forwards the moved ones through a table, the second module holds the moved function bodies byte for byte and imports the rest from the main module; no instruction is changed; **modified** in this form only, see below), `editor/vendor/occt/replicad_single.js` (the glue, **modified**, see below); the unmodified glue is `licenses/original/replicad_single-1.2.1.js` | **LGPL-2.1-only** with the Open CASCADE exception 1.0 (`licenses/LICENSE-LGPL-2.1.txt`, `licenses/OCCT-LGPL-EXCEPTION-1.0.txt`) | npm package `replicad-opencascadejs@1.2.1` (sgenoud/replicad, `packages/replicad-opencascadejs`, git commit `5e4ad9bb5a35bb9ae0571e91c25fa1897ba0570c`); build configuration: `licenses/source/replicad-opencascadejs-build/` (the three files of `build-source/` at that commit) |
 | **OpenCascade.js** (the build system that produced the module: Docker image `ghcr.io/taucad/opencascade.js:3.1.0-single-threaded`) | not shipped | LGPL-2.1 | https://github.com/taucad/opencascade.js, tag `v3.1.0`, commit `341fa789f49ce73db76a0209d89ae518cc64a52d` |
 | **Open CASCADE Technology** (the B-rep kernel compiled into the module) | inside the module | LGPL-2.1 with the Open CASCADE exception 1.0 | https://github.com/Open-Cascade-SAS/OCCT, version V8_0_1, commit `b8f597c677811d1f9f4d8a97f5ae2825c0353a42` (the revision `DEPS.json` of OpenCascade.js v3.1.0 pins) |
 | Emscripten runtime inside the module | inside the module | MIT / NCSA | Emscripten 6.0.5 (the version `DEPS.json` pins for that build image), https://github.com/emscripten-core/emscripten |
@@ -15,11 +15,23 @@ Notice the Open CASCADE exception asks for: *this software makes use of or is ba
 
 ## What was changed (LGPL-2.1 §2a, §2b)
 
-Only the Emscripten glue `replicad_single.js` was changed, at two places, by the script `dev/patch-occt.mjs` (which is in this plugin): embind's two
+Two things were changed, each by a script in this plugin.
+
+**The glue:** the Emscripten glue `replicad_single.js` was changed at two places by the script `dev/patch-occt.mjs`: embind's two
 uses of the `Function` constructor (the invoker of every bound C++ function, and the emval method caller) are replaced by closures that do what the
 generated functions did, so that no string is ever evaluated (Orca's plugin frames forbid `unsafe-eval`). A banner at the top of the changed file says so.
-The WebAssembly module is not changed. `node dev/patch-occt.mjs --check` and the unit test "the glue has no Function constructor" verify the shipped glue
-is exactly the patch applied to the original. The changed file stays LGPL-2.1.
+`node dev/patch-occt.mjs --check` and the unit test "the glue has no Function constructor" verify the shipped glue is exactly the patch applied to the
+original. The changed file stays LGPL-2.1.
+
+**The form of the module (since 0.15.2):** Orca serves a WebAssembly file of at most 16 MiB to a plugin frame, and the plugin catalog takes a `.wasm` file
+only if it is WebAssembly. The npm module has 22,942,327 bytes, so `node tools/split-kernel.mjs <replicad_single.wasm>` makes two modules of at most 15 MiB
+from it: `replicad_single.1.wasm` (main) keeps every function index, type, import, data segment, table and export of the npm module; the bodies of the largest
+functions it can move are replaced by a short stub that calls the same function through an added table, and the main module also exports its functions,
+tables, memory, globals and tag. `replicad_single.2.wasm` (moved) imports all of these from the main module and holds the moved bodies, copied byte for byte,
+and fills the added table. No instruction of OpenCascade is changed, and the tool gives the same two files every time for the same input. The worker starts
+the moved module right after the main one, before the glue runs (`editor/src/kernel-parts.js`). `replicad_single.parts.json` names the SHA-256 of the npm
+module and of each of the two files. The two modules stay LGPL-2.1; the tool is MIT. Corresponding source of the shipped modules = the corresponding source
+of the npm module (below) plus `tools/split-kernel.mjs`.
 
 ## Offer of source (LGPL-2.1 §6)
 
@@ -42,8 +54,8 @@ by the file name `replicad_single.wasm.gz` of that time, which is the same modul
 ## How to replace the library with your own build (LGPL-2.1 §6, "work that uses the Library")
 
 The module and its glue are separate files that the page loads by name (`editor/worker-precise.js`: the module's parts listed in
-`./vendor/occt/replicad_single.parts.json`, and `./vendor/occt/replicad_single.js`). The module is shipped in parts of at most 15 MiB because Orca serves a
-WebAssembly file of at most 16 MiB to a plugin frame; the parts put together are the module byte for byte, and the page checks the SHA-256 of the whole. To run another build:
+`./vendor/occt/replicad_single.parts.json`, and `./vendor/occt/replicad_single.js`). The module is shipped as two WebAssembly modules of at most 15 MiB (see "The form of the
+module" above); the page checks the SHA-256 of each file named in the list. To run another build:
 
 1. Build a replicad-compatible OpenCascade module from your modified source: install `ytt` and Docker, generate the build configuration with
    `ytt -f licenses/source/replicad-opencascadejs-build/ --output-files build-config` and run the OpenCascade.js build image as the `buildSingle` script of
@@ -51,7 +63,7 @@ WebAssembly file of at most 16 MiB to a plugin frame; the parts put together are
 2. Remove the use of the `Function` constructor from your glue (apply what `dev/patch-occt.mjs` does; if your glue is laid out differently the script stops with
    "the expected start ... is not in the original file", and its two replacement snippets show what the closures must do).
 3. Copy this plugin folder, overwrite `editor/vendor/occt/replicad_single.js` in the copy with your glue and run
-   `node tools/split-kernel.mjs <your replicad_single.wasm>` in the copy: it writes your module as `replicad_single.<n>.wasm` parts and
-   `replicad_single.parts.json` (no compression, nothing else changed).
+   `node tools/split-kernel.mjs <your replicad_single.wasm>` in the copy: it writes your module as two WebAssembly modules `replicad_single.<n>.wasm` and
+   `replicad_single.parts.json` (a module of at most 15 MiB stays one file; no compression, nothing else changed).
 4. Load the copy with `orca plugin dev load <folder>` (an installed plugin refuses files that no longer match its recorded hash, so a change goes through a
    folder copy). The checksum tests (`orca plugin test`) will then report the changed files; update `dev/vendor.json` and `licenses/original/`.

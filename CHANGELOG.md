@@ -2,6 +2,16 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
+## 0.15.2
+
+Release notes: `RELEASE-NOTES-0.15.2.md`.
+
+- **Accepted by the plugin catalog:** 0.15.1 was refused because `editor/vendor/occt/replicad_single.2.wasm` was the raw rest of a cut module, not WebAssembly. The OpenCascade module is now shipped as two complete WebAssembly modules of at most 15 MiB (`replicad_single.1.wasm`, `replicad_single.2.wasm`), made by `tools/split-kernel.mjs` from the unchanged npm module: the main module forwards the moved functions through a table, the second module holds their bodies byte for byte. No instruction of OpenCascade is changed.
+- The worker checks the SHA-256 of both files and starts the second module right after the main one; a missing, changed or swapped file still gives the message that the plugin's files are damaged.
+- A new test checks that every shipped `.wasm` file starts with the WebAssembly header, is valid WebAssembly and has at most 16 MiB.
+- Licenses: `licenses/source/SOURCES.md` and `THIRD_PARTY_NOTICES.md` describe the split as a change of the module's form; the corresponding source is the same archive plus `tools/split-kernel.mjs`.
+- Recipes, fillet, chamfer, shell, STEP and the permissions are unchanged: `sandboxed-ui`, no capabilities, no network, no `eval`.
+
 ## 0.15.1
 
 Release notes: `RELEASE-NOTES-0.15.1.md`.

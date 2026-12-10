@@ -1,6 +1,6 @@
 # Vendored third-party files
 
-Every file below `editor/vendor/` is a third-party file that this project does **not** write. Each one is a copy of a file in a pinned npm package, except where a note says otherwise. This page lists, for every such file, where it comes from, its version, its license, its size and its SHA-256, and how to verify and rebuild it. Sizes and SHA-256 values were measured on the files of this folder (version 0.15.1) and agree with `dev/vendor.json`; `node dev/gen-vendored.mjs --check` (run by a unit test) fails when this page and the files drift apart.
+Every file below `editor/vendor/` is a third-party file that this project does **not** write. Each one is a copy of a file in a pinned npm package, except where a note says otherwise. This page lists, for every such file, where it comes from, its version, its license, its size and its SHA-256, and how to verify and rebuild it. Sizes and SHA-256 values were measured on the files of this folder (version 0.15.2) and agree with `dev/vendor.json`; `node dev/gen-vendored.mjs --check` (run by a unit test) fails when this page and the files drift apart.
 
 ## Verify and rebuild
 
@@ -49,26 +49,26 @@ Total of all files listed on this page: 2,812,170 B.
 
 ## Precise kernel (3D Modeler Precise)
 
-Measured by `dev/make-precise.mjs` on the made folder. replicad 1.2.1 (MIT) and replicad-opencascadejs 1.2.1 (LGPL-2.1-only with the Open CASCADE exception 1.0, Open CASCADE Technology 8.0.1), taken from the full tree 0.13.0 (28d50de) and checked by SHA-256 when this folder was made. The parts `editor/vendor/occt/replicad_single.<n>.wasm`, put together in the order of `editor/vendor/occt/replicad_single.parts.json`, are the npm file `dist/replicad_single.wasm` unchanged (22,942,327 B, SHA-256 `a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9`, also named in that list; `node tools/split-kernel.mjs` makes them from a build of your own). Only the first part starts with the WebAssembly header. The parts keep the extension .wasm: listed catalog plugins ship raw .wasm files while other binary files are refused, and Orca checks every .wasm file it serves to a frame byte for byte (a part of at most 15 MiB stays below its limit of 16 MiB). `editor/vendor/occt/replicad_single.js` is its glue changed by `dev/patch-occt.mjs` (original in `licenses/original/`). Corresponding source: `licenses/source/SOURCES.md`.
+Measured by `dev/make-precise.mjs` on the made folder. replicad 1.2.1 (MIT) and replicad-opencascadejs 1.2.1 (LGPL-2.1-only with the Open CASCADE exception 1.0, Open CASCADE Technology 8.0.1), taken from the full tree 0.13.0 (28d50de) and checked by SHA-256 when this folder was made. The two WebAssembly modules `editor/vendor/occt/replicad_single.<n>.wasm` (listed in `editor/vendor/occt/replicad_single.parts.json`) are made by `tools/split-kernel.mjs` (MIT) from the npm file `dist/replicad_single.wasm` (22,942,327 B, SHA-256 `a9335919fa64bfeaee3e241d3139ad134022682429c6688e20d8ca12093d33d9`, also named in that list): the main module keeps every function and forwards the moved ones through a table, the second module holds the moved function bodies byte for byte and imports the rest from the main module. No instruction of OpenCascade is changed; `node tools/split-kernel.mjs <file>` makes the same two modules again from the npm file or from a build of your own. Each module is complete, valid WebAssembly of at most 15 MiB: the catalog takes raw .wasm only as WebAssembly, and Orca serves a .wasm file of at most 16 MiB to a frame. `editor/vendor/occt/replicad_single.js` is its glue changed by `dev/patch-occt.mjs` (original in `licenses/original/`). Corresponding source: `licenses/source/SOURCES.md`.
 
 | File | Size | SHA-256 |
 | --- | ---: | --- |
-| `editor/vendor/occt/replicad_single.1.wasm` | 15,728,640 B | `da45caf6fd19700a196769c9e6966f0cff6b15b94713482631502e87caed0703` |
-| `editor/vendor/occt/replicad_single.2.wasm` | 7,213,687 B | `1413675ef9f5e4b3b6de39777c01e00573c23a1b048cc794df1d9ab61f04ee4a` |
+| `editor/vendor/occt/replicad_single.1.wasm` | 14,948,685 B | `ef41ddb12ab973fe3b1a50c413971f2f2fd9ef1c8933f018d442590be819fb06` |
+| `editor/vendor/occt/replicad_single.2.wasm` | 8,554,730 B | `f8f21a4646322a06ef396ad16b452708769f708ce92c9832b8d0a37a101ef1ec` |
 | `editor/vendor/occt/replicad_single.js` | 60,366 B | `53e98f4646966eb6dcef330d73079f858d4fc62eb9771a58da6f9ee9e468f6a4` |
-| `editor/vendor/occt/replicad_single.parts.json` | 478 B | `0d72cc6abc44ae3114c46814544376f8c7f21c349346afa201371c94bc2e471a` |
+| `editor/vendor/occt/replicad_single.parts.json` | 538 B | `055b307ff7a86c44a0a4701174d7df2eb0dce90c870df5fd349c2450189a91bc` |
 | `editor/vendor/replicad/LICENSE.replicad-MIT.txt` | 1,063 B | `7a3c098c1cf5d8de05efa0b930e7c8398c221da2a59032b617057fb7f122cf70` |
 | `editor/vendor/replicad/casting-BnJHCnOw.js` | 41,543 B | `4d43e542b6b7022077468ac8fd960bb9ce3591e4b829c1d0fe30f5e8b2005e2a` |
 | `editor/vendor/replicad/replicad.js` | 708,324 B | `ffedeeac651bd5ecb1e519a9906174e5d291d6f08f3a4384452716bf7b10e545` |
 | `licenses/LICENSE-LGPL-2.1.txt` | 26,526 B | `20c17d8b8c48a600800dfd14f95d5cb9ff47066a9641ddeab48dc54aec96e331` |
 | `licenses/OCCT-LGPL-EXCEPTION-1.0.txt` | 947 B | `121ba3ff45b104d133fd1bd5072e1b821c20dbcf217c560f437b9e341b11e61d` |
 | `licenses/original/replicad_single-1.2.1.js` | 60,483 B | `465b68c209b416396857fad30a6e33e7f5407907373cfe240c194af6d80c4a1d` |
-| `licenses/source/SOURCE-OFFER.md` | 2,007 B | `e48228340d1ea1715f5570e92454945b977d27f1a5634ff55dabd116a9605f62` |
-| `licenses/source/SOURCES.md` | 6,885 B | `ffc801cbd3573acc74b3243ee2595d7057935ee725df7eb68702e69d18cfce3c` |
+| `licenses/source/SOURCE-OFFER.md` | 2,059 B | `fe4a3313f9e0dff975ac81e557aa61fe80a0d6ca51374e8e0f3c1fb647a18ca0` |
+| `licenses/source/SOURCES.md` | 8,501 B | `1fc69a026320311e03a9367524260706d8ef1617985ab832a1605812cecd62bf` |
 | `licenses/source/replicad-opencascadejs-build/custom_build_multi.yml` | 476 B | `bfd9d9ef45b56514b00a3f4c82d927629cd50ad4155697b86217c586b22651e9` |
 | `licenses/source/replicad-opencascadejs-build/custom_build_single.yml` | 368 B | `7eb203c951bafefa7942e1d12bb020c743220e642ca3e93d0da47c658c1eb644` |
 | `licenses/source/replicad-opencascadejs-build/defaults.yml` | 9,293 B | `fd352fea684a4ae8b9f95c6c56ba1c0334b9a03b6343f73e8db646c4ae10cc35` |
 | `licenses/third-party/LICENSE.flatbush-ISC.txt` | 750 B | `08a9d45b1300baf1925a966bcbec26cf9bd4137883d96b79089cba2c72d872bc` |
 | `licenses/third-party/LICENSE.opentype.js-MIT.txt` | 1,085 B | `a5b87c9bc191e7f9c06b07bd7cbbed3ed846dfdb50e859484b2c245aa1ab2e61` |
 
-Total of this section: 23,862,921 B in 17 files.
+Total of this section: 24,425,737 B in 17 files.
