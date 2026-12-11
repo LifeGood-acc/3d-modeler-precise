@@ -11,15 +11,24 @@
 //     color: [r, g, b] | null }       one sRGB color for the whole part (null: the model has no real color, the viewer's gray is not data)
 
 export const MiB = 1024 * 1024
-/** Orca opens a file in a tab only up to 50 MiB. */
-export const OPEN_MAX_BYTES = 50 * MiB
+/** Orca opens a text file (OBJ, G-code) in a tab only up to 50 MiB. */
+export const OPEN_MAX_TEXT_BYTES = 50 * MiB
+/** Orca opens a binary file (GLB, STL, 3MF, PLY, ...) in a tab up to 64 MiB (a bytes editor; from Orca's source, not measured in the window). */
+export const OPEN_MAX_BINARY_BYTES = 64 * MiB
+/** The copy formats that are text; every other format is binary. */
+const TEXT_FORMATS = new Set(['obj'])
+/** The size up to which Orca opens a copy of this format in a tab. */
+export function openLimit(format) {
+  return TEXT_FORMATS.has(format) ? OPEN_MAX_TEXT_BYTES : OPEN_MAX_BINARY_BYTES
+}
 /** files.saveAs takes up to 64 MiB, the message envelope included. */
 export const SAVE_MAX_BYTES = 64 * MiB - 8192
 
-/** 'opens': the copy fits in a tab; 'no-open': Orca saves it but cannot open it in a tab; 'too-large': the Save dialog refuses it. */
-export function sizeVerdict(bytes) {
-  if (bytes <= OPEN_MAX_BYTES) return 'opens'
-  return bytes <= SAVE_MAX_BYTES ? 'no-open' : 'too-large'
+/** 'opens': the copy fits in a tab; 'no-open': Orca saves it but cannot open it in a tab; 'too-large': the Save dialog refuses it.
+ *  The limit for a tab depends on the format (see openLimit); without a format the stricter text limit applies. */
+export function sizeVerdict(bytes, format = 'obj') {
+  if (bytes > SAVE_MAX_BYTES) return 'too-large'
+  return bytes <= openLimit(format) ? 'opens' : 'no-open'
 }
 
 export const FORMATS = {
