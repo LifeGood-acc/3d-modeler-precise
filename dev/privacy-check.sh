@@ -67,7 +67,9 @@ report "files ($(echo "$files" | wc -l | tr -d ' ') files)"
 : > "$tmp/f"
 git log --all --no-merges --no-color --format='COMMIT %H%n%an <%ae>%n%cn <%ce>%n%B' > "$tmp/history-msg"
 git log --all --merges --no-color --format='COMMIT %H%n%an <%ae>%n%cn <%ce>%n%B' > "$tmp/history-merge"
-git log --all -p --no-color --format='COMMIT %H' > "$tmp/history"
+# hunk headers without Git's function context: it repeats a line of the file that a diff of its own already shows in full, and Git cuts it
+# after 80 characters, which can split the publisher's handle so that strip_public no longer sees it (item 1221: a README line with the repository URL)
+git log --all -p --no-color --format='COMMIT %H' | sed -E 's/^(@@ [^@]+ @@).*/\1/' > "$tmp/history"
 # e-mail rule: not for vendored third-party files (editor/vendor, licenses, notices, lock file); the diff header tells which file a line belongs to
 awk '/^diff --git /{skip = ($0 ~ / b\/(editor\/vendor\/|licenses\/|THIRD_PARTY_NOTICES\.md|package-lock\.json)/)} !skip' "$tmp/history" > "$tmp/history-own"
 { scan_stream < "$tmp/history-msg" | sed 's/^/message: /'; scan_stream merge-messages < "$tmp/history-merge" | sed 's/^/merge message: /'; scan_stream < "$tmp/history" | sed 's/^/diff: /'

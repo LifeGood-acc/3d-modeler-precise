@@ -68,3 +68,24 @@ test('the ref form in a commit message and a merge line in a commit that is not 
   assert.equal(check({ merge: true, mergeMessage: `Merge branch '${P}/feature' into ${P}/release\n\nsee refs/heads/${P}/private-notes` }).code, 1)
   assert.equal(check({ merge: true, mergeMessage: `Merge remote-tracking branch 'origin/${P}/feature' into ${P}/release` }).code, 0)
 })
+
+test('a hunk header that Git cuts inside the repository URL is not a finding (item 1221)', () => {
+  // Git puts a line of the file before a change into the hunk header and cuts it after 80 characters: the URL of the repository then
+  // ends in the bare handle. The full line is in the diff that added it, so the check reads hunk headers without that context.
+  const dir = mkdtempSync(join(tmpdir(), 'privacy-rule-'))
+  try {
+    mkdirSync(join(dir, 'dev'))
+    copyFileSync(join(root, 'dev/privacy-check.sh'), join(dir, 'dev/privacy-check.sh'))
+    writeFileSync(join(dir, '.gitignore'), 'dev/privacy-words.local\n')
+    writeFileSync(join(dir, 'dev/privacy-words.local'), [OTHER, P.toLowerCase()].join('\n') + '\n')
+    const env = { ...process.env, GIT_AUTHOR_NAME: P, GIT_AUTHOR_EMAIL: MAIL, GIT_COMMITTER_NAME: P, GIT_COMMITTER_EMAIL: MAIL, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+    const git = (...a) => execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...a], { cwd: dir, env, stdio: 'pipe' })
+    const url = 'Released versions are the Git tags `v<version>` of [https://github.com/' + P + '-acc/example-plugin](https://github.com/' + P + '-acc/example-plugin).' // the first 80 characters end in the handle
+    const lines = (last) => [url, '', '1. one', '2. two', '3. three', '4. four', last, ''].join('\n')
+    writeFileSync(join(dir, 'README.md'), lines('before')); git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'Start')
+    writeFileSync(join(dir, 'README.md'), lines('after')); git('add', '-A'); git('commit', '-qm', 'Change a line')
+    assert.match(execFileSync('git', ['log', '-p', '-1', '--no-color'], { cwd: dir, env, encoding: 'utf8' }), new RegExp('^@@ .* @@ Released .*' + P + '-$', 'm'), 'Git cuts the hunk header inside the handle')
+    const r = spawnSync('sh', ['dev/privacy-check.sh'], { cwd: dir, encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stdout)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
