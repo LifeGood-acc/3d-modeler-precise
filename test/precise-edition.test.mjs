@@ -145,7 +145,7 @@ test('second plugin id: its own id and name, the license of the precise kernel, 
   assert.equal(m.license, 'MIT AND LGPL-2.1-only')
   assert.ok(m.contributes.newFiles.some((n) => n.id === 'rounded-box'))
   for (const n of m.contributes.newFiles) assert.ok(readFileSync(here('../' + n.template), 'utf8').length > 10, n.template)
-  assert.equal(m.version, '0.15.3')
+  assert.equal(m.version, '0.16.0')
   assert.ok(readFileSync(here('../PRECISE-EDITION.md'), 'utf8').startsWith(`# 3D Modeler Precise ${m.version}\n`), 'PRECISE-EDITION.md names this version')
   // item 1196: editor and panel carry the edition's name (ids stay 'modeler', Orca keys them per plugin); a short description (item 1221: both editions can be installed)
   for (const c of [...m.contributes.customEditors, ...m.contributes.panels]) assert.deepEqual([c.id, c.title], ['modeler', '3D Modeler Precise'])
