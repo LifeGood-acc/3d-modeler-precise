@@ -162,7 +162,11 @@ function keepPrecise(needed) {
 function renderCalc() {
   const c = calcStatus({ busy: state.busy, startedAt: state.calcStart, now: performance.now(), progress: state.progress })
   $('calc').hidden = !c
-  if (c) $('calc-text').textContent = T(c.key, c.args)
+  if (c) {
+    const text = T(c.key, c.args)
+    const el = $('calc-text')
+    if (el.textContent !== text) el.textContent = text // only a changed text: a status region that is rewritten twice a second is read out again and again
+  }
 }
 /** End the running calculation. Only the build is ended (a STEP copy or a wall scan is waited for). */
 function cancelCalc() {
