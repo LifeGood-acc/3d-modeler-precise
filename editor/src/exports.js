@@ -43,6 +43,11 @@ export function estimateExport(format, part) {
 }
 export { sizeVerdict }
 
+// The verdict for a made copy: 'opens', 'no-open' or 'too-large'. Pictures and films are judged as their own file type.
+export function exportVerdict(bytes, kind, format) {
+  return sizeVerdict(bytes, kind === 'file' ? format : kind === 'image' ? 'png' : 'webm')
+}
+
 /** Safe file name for the copy: the recipe's file name without its extension, else the recipe name. */
 export function exportName(fileName, recipeName, format) {
   const stem = String(fileName || recipeName || 'model')
