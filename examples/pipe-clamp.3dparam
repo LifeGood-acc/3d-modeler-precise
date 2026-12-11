@@ -1,8 +1,12 @@
 {
   "format": "3dparam", "version": 1, "unit": "mm", "name": "Pipe clamp half",
   "params": {
-    "pipe_d": 22, "wall": 3, "width": 14, "ear": 10, "screw_d": 4.2,
-    "r_out": { "value": "pipe_d/2 + wall", "label": "Outer radius" }
+    "pipe_d": { "value": 22, "label": { "en": "Pipe diameter", "de": "Rohrdurchmesser" } },
+    "wall": { "value": 3, "label": { "en": "Wall thickness", "de": "Wandstärke" } },
+    "width": { "value": 14, "label": { "en": "Clamp width", "de": "Schellenbreite" } },
+    "ear": { "value": 10, "label": { "en": "Ear length", "de": "Laschenlänge" } },
+    "screw_d": { "value": 4.2, "label": { "en": "Screw hole diameter", "de": "Schraubenlochdurchmesser" } },
+    "r_out": { "value": "pipe_d/2 + wall", "label": { "en": "Outer radius", "de": "Außenradius" } }
   },
   "features": [
     { "type": "cylinder", "name": "Ring", "d": "2*r_out", "h": "width" },

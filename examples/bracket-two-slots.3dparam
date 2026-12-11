@@ -1,9 +1,13 @@
 {
   "format": "3dparam", "version": 1, "unit": "mm", "name": "Bracket with two slots",
   "params": {
-    "leg_a": 50, "leg_b": 35, "width": 25,
-    "t": { "value": 3, "label": "Sheet thickness" },
-    "slot_l": 16, "slot_w": 5.5, "pitch": 14
+    "leg_a": { "value": 50, "label": { "en": "Leg A length", "de": "Länge Schenkel A" } },
+    "leg_b": { "value": 35, "label": { "en": "Leg B length", "de": "Länge Schenkel B" } },
+    "width": { "value": 25, "label": { "en": "Width", "de": "Breite" } },
+    "t": { "value": 3, "label": { "en": "Sheet thickness", "de": "Blechdicke" } },
+    "slot_l": { "value": 16, "label": { "en": "Slot length", "de": "Langlochlänge" } },
+    "slot_w": { "value": 5.5, "label": { "en": "Slot width", "de": "Langlochbreite" } },
+    "pitch": { "value": 14, "label": { "en": "Slot pitch", "de": "Langlochabstand" } }
   },
   "features": [
     { "type": "extrude", "name": "L profile", "h": "width", "at": [0, "width/2", 0], "rotate": [90, 0, 0],

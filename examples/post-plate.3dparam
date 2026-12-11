@@ -1,6 +1,14 @@
 {
   "format": "3dparam", "version": 1, "unit": "mm", "name": "Plate with four posts",
-  "params": { "length": 60, "width": 40, "t": 3, "post_d": 8, "post_h": 10, "screw_d": 2.5, "inset": 6 },
+  "params": {
+    "length": { "value": 60, "label": { "en": "Plate length", "de": "Plattenlänge" } },
+    "width": { "value": 40, "label": { "en": "Plate width", "de": "Plattenbreite" } },
+    "t": { "value": 3, "label": { "en": "Plate thickness", "de": "Plattendicke" } },
+    "post_d": { "value": 8, "label": { "en": "Post diameter", "de": "Säulendurchmesser" } },
+    "post_h": { "value": 10, "label": { "en": "Post height", "de": "Säulenhöhe" } },
+    "screw_d": { "value": 2.5, "label": { "en": "Screw hole diameter", "de": "Schraubenlochdurchmesser" } },
+    "inset": { "value": 6, "label": { "en": "Post inset from edge", "de": "Säulenabstand vom Rand" } }
+  },
   "features": [
     { "type": "box", "name": "Plate", "size": ["length", "width", "t"] },
     { "type": "cylinder", "name": "Posts", "d": "post_d", "h": "post_h + t", "at": ["-(length/2 - inset)", "-(width/2 - inset)", 0],

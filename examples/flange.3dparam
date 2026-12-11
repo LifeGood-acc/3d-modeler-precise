@@ -1,8 +1,14 @@
 {
   "format": "3dparam", "version": 1, "unit": "mm", "name": "Flange",
   "params": {
-    "od": 80, "thickness": 8, "bore": 24, "bolts": 6, "bolt_circle": 60, "bolt_d": 6.5,
-    "head_d": 11, "head_depth": 3
+    "od": { "value": 80, "label": { "en": "Outer diameter", "de": "Außendurchmesser" } },
+    "thickness": { "value": 8, "label": { "en": "Thickness", "de": "Dicke" } },
+    "bore": { "value": 24, "label": { "en": "Bore diameter", "de": "Bohrungsdurchmesser" } },
+    "bolts": { "value": 6, "label": { "en": "Bolt holes", "de": "Schraubenlöcher" } },
+    "bolt_circle": { "value": 60, "label": { "en": "Bolt circle diameter", "de": "Lochkreisdurchmesser" } },
+    "bolt_d": { "value": 6.5, "label": { "en": "Bolt hole diameter", "de": "Lochdurchmesser" } },
+    "head_d": { "value": 11, "label": { "en": "Counterbore diameter", "de": "Senkungsdurchmesser" } },
+    "head_depth": { "value": 3, "label": { "en": "Counterbore depth", "de": "Senkungstiefe" } }
   },
   "features": [
     { "type": "cylinder", "name": "Disc", "d": "od", "h": "thickness" },

@@ -1,6 +1,10 @@
 {
   "format": "3dparam", "version": 1, "unit": "mm", "name": "Cross spacer",
-  "params": { "arm": 14, "bar": 3, "h": 2 },
+  "params": {
+    "arm": { "value": 14, "label": { "en": "Arm length", "de": "Armlänge" } },
+    "bar": { "value": 3, "label": { "en": "Bar width", "de": "Stegbreite" } },
+    "h": { "value": 2, "label": { "en": "Height", "de": "Höhe" } }
+  },
   "features": [
     { "type": "box", "name": "Bar X", "size": ["2*arm", "bar", "h"] },
     { "type": "box", "name": "Bar Y", "size": ["bar", "2*arm", "h"] }
