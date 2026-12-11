@@ -14,3 +14,5 @@ Progress and a Cancel button for long calculations, a lower and measured limit f
 ## Permissions
 
 `sandboxed-ui`, no capabilities, no network, no `eval`.
+
+> Correction: the statement here that binary copies open in a tab up to 64 MiB is wrong; it was corrected in 0.16.1: a tab opens a copy only up to 50 MiB, whatever the format.

@@ -18,6 +18,15 @@ test('every format opens in a tab up to 50 MiB, a copy over 50 MiB is saved but 
   assert.equal(exportVerdict(70 * MiB, 'image', 'png'), 'too-large')
   assert.equal(exportVerdict(60 * MiB, 'film', 'webm'), 'no-open')
 })
+test('the limits are exact: 50 MiB opens, one byte more does not, 64 MiB is still saved and one byte over the Save limit is refused', () => {
+  for (const f of ['obj', 'glb', 'stl']) {
+    assert.equal(exportVerdict(50 * MiB, 'file', f), 'opens', f)
+    assert.equal(exportVerdict(50 * MiB + 1, 'file', f), 'no-open', f)
+    assert.equal(exportVerdict(64 * MiB - 8192, 'file', f), 'no-open', f)
+    assert.equal(exportVerdict(64 * MiB - 8191, 'file', f), 'too-large', f)
+    assert.equal(exportVerdict(64 * MiB, 'file', f), 'too-large', f)
+  }
+})
 test('the dialog asks exportVerdict with the format and reads the string result', () => {
   const src = readFileSync(fileURLToPath(new URL('../editor/export-dialog.js', import.meta.url)), 'utf8')
   assert.match(src, /exportVerdict\(bytes\.length, kind, format\)/)
