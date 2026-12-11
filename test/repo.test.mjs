@@ -148,3 +148,9 @@ test('every editor/shared copy equals the canonical file in the shared folder (h
   }
   assert.deepEqual(bad, [], 'run the shared folders sync script and commit the copies')
 })
+test('dev/browser.mjs equals the canonical file in the shared folder (header line excepted)', (t) => {
+  const canon = canonicalShared()
+  if (!canon || !existsSync(join(canon, 'dev', 'browser.mjs'))) return t.skip('no shared folder next to this folder: nothing to compare with')
+  const body = (p) => readFileSync(p, 'utf8').split('\n').slice(1).join('\n')
+  assert.equal(body(join(root, 'dev', 'browser.mjs')), body(join(canon, 'dev', 'browser.mjs')), 'copy dev/browser.mjs from the shared folder again')
+})
