@@ -11,24 +11,21 @@
 //     color: [r, g, b] | null }       one sRGB color for the whole part (null: the model has no real color, the viewer's gray is not data)
 
 export const MiB = 1024 * 1024
-/** Orca opens a text file (OBJ, G-code) in a tab only up to 50 MiB. */
-export const OPEN_MAX_TEXT_BYTES = 50 * MiB
-/** Orca opens a binary file (GLB, STL, 3MF, PLY, ...) in a tab up to 64 MiB (a bytes editor; from Orca's source, not measured in the window). */
-export const OPEN_MAX_BINARY_BYTES = 64 * MiB
-/** The copy formats that are text; every other format is binary. */
-const TEXT_FORMATS = new Set(['obj'])
-/** The size up to which Orca opens a copy of this format in a tab. */
-export function openLimit(format) {
-  return TEXT_FORMATS.has(format) ? OPEN_MAX_TEXT_BYTES : OPEN_MAX_BINARY_BYTES
+/** Orca opens a file in a tab only up to 50 MiB, whatever the format: its file reader checks the size before it looks at the bytes.
+ *  Measured in the Orca window (1.4.305, 11 Dec 2026): a binary STL of 54.9 MB was refused ("File too large: 54.9MB exceeds 50MB limit"), one of 45 MB opened. */
+export const OPEN_MAX_BYTES = 50 * MiB
+/** The size up to which Orca opens a copy in a tab: the same for every format (the argument is kept so callers need not change). */
+export function openLimit(_format) {
+  return OPEN_MAX_BYTES
 }
 /** files.saveAs takes up to 64 MiB, the message envelope included. */
 export const SAVE_MAX_BYTES = 64 * MiB - 8192
 
 /** 'opens': the copy fits in a tab; 'no-open': Orca saves it but cannot open it in a tab; 'too-large': the Save dialog refuses it.
- *  The limit for a tab depends on the format (see openLimit); without a format the stricter text limit applies. */
-export function sizeVerdict(bytes, format = 'obj') {
+ *  The limit for a tab is 50 MiB for every format; the Save dialog takes up to 64 MiB. */
+export function sizeVerdict(bytes, _format) {
   if (bytes > SAVE_MAX_BYTES) return 'too-large'
-  return bytes <= openLimit(format) ? 'opens' : 'no-open'
+  return bytes <= OPEN_MAX_BYTES ? 'opens' : 'no-open'
 }
 
 export const FORMATS = {
