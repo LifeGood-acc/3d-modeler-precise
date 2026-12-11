@@ -2,6 +2,13 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
+## 0.16.1
+
+Release notes: `RELEASE-NOTES-0.16.1.md`.
+
+- **Export size verdict corrected:** a copy is judged against one limit for opening in a tab, 50 MiB for every format (binary or text), and against 64 MiB for the Save dialog. This corrects the statement in 0.14.3 / 0.16.0 that binary copies open in a tab up to 64 MiB. Measured in the Orca window (1.4.305): a binary STL of 54.9 MB is refused with "File too large: 54.9MB exceeds 50MB limit", one of 45 MB opens.
+- Same permissions: `sandboxed-ui`, no capabilities, no network, no `eval`.
+
 ## 0.16.0
 
 Release notes: `RELEASE-NOTES-0.16.0.md`.
