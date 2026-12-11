@@ -5,3 +5,10 @@ __pycache__/
 out/
 # private words for the privacy check live only on the author machine
 dev/privacy-words.local
+
+# Secrets: never upload
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
