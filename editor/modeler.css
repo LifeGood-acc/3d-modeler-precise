@@ -87,6 +87,9 @@ body.narrow #fname { display: none; }
 #chips .chip.ok { color: var(--ok); }
 #chips .chip.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
 #chips .chip.bad { color: var(--bad); border-color: var(--bad); }
+#calc { position: absolute; left: 8px; top: 38px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-bg); color: var(--warn); font-variant-numeric: tabular-nums; }
+#calc[hidden] { display: none; }
+#calc button { padding: 1px 10px; }
 #banner { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; padding: 6px 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); line-height: 1.4; }
 #banner.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 #banner.bad { color: var(--bad); border-color: var(--bad); }

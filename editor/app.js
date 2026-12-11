@@ -19,6 +19,7 @@ import { lookFromPrefs, lookToPrefs, surfaceKeys, nextLook, lookMenuItems, LOOK_
 import { plainKey, commandKey, VIEW_OF } from './src/keys.js'
 import { TEMPLATES } from './src/templates.js'
 import { createWorkerClient } from './src/worker-client.js'
+import { calcStatus } from './src/calc-status.js'
 import { exportName } from './src/exports.js'
 import { openExportDialog as openExport } from './export-dialog.js'
 import { renderCheck as renderCheckTab } from './check-ui.js'
@@ -85,6 +86,9 @@ const state = {
   build: null, // last successful build answer
   buildError: null, // error of the newest build (the shape shown is then the previous one)
   busy: false,
+  calcStart: null, // performance.now() when the running calculation was asked for
+  calcEngine: 'mesh', // which worker it runs in (the Cancel button ends that one)
+  cancelled: false, // the person ended the last calculation; the model on screen is the one before
   kernelReady: { mesh: false, precise: false },
   progress: null, // loading news of the precise kernel: { phase, loaded, total }
   thin: null,
@@ -104,6 +108,7 @@ function applyStrings() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = T(el.dataset.i18n)
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = T(el.dataset.i18nTitle)
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', T(el.dataset.i18nAria))
+  $('calc-cancel').onclick = cancelCalc
   $('b-undo').setAttribute('aria-label', T('undo'))
   $('b-redo').setAttribute('aria-label', T('redo'))
   $('b-export').title = T('export_tip')
@@ -127,6 +132,7 @@ function clientFor(engine) {
         state.progress = { ...d, engine }
         if (d.phase !== 'download' || d.loaded === d.total) log('kernel-' + engine, { phase: d.phase, loaded: d.loaded, total: d.total, at: Math.round(performance.now()) })
         renderChips()
+        renderCalc()
         progressHook && progressHook(d)
       }
     })
@@ -152,6 +158,18 @@ function keepPrecise(needed) {
       state.kernelReady.precise = false
     }, 120000)
 }
+/** The line with the seconds and the Cancel button: only for a calculation that runs long (the news of the worker, never a guess). */
+function renderCalc() {
+  const c = calcStatus({ busy: state.busy, startedAt: state.calcStart, now: performance.now(), progress: state.progress })
+  $('calc').hidden = !c
+  if (c) $('calc-text').textContent = T(c.key, c.args)
+}
+/** End the running calculation. Only the build is ended (a STEP copy or a wall scan is waited for). */
+function cancelCalc() {
+  const client = engines[state.calcEngine]
+  if (client) client.cancel()
+}
+setInterval(renderCalc, 500)
 const progressText = (d) => (d.phase === 'start' ? T('progress_start') : T('progress_load', { loaded: fmt(d.loaded / 1e6, 1), total: d.total ? fmt(d.total / 1e6, 1) : '?' }))
 let view
 try {
@@ -244,7 +262,11 @@ async function runBuild() {
   const recipe = state.recipe
   if (!recipe) return
   state.busy = true
+  state.cancelled = false
+  state.calcStart = performance.now()
   const engine = engineFor(recipe)
+  state.calcEngine = engine
+  if (state.progress && state.progress.phase === 'build') state.progress = null // the news of an older calculation
   renderChips()
   try {
     const t0 = performance.now()
@@ -258,6 +280,7 @@ async function runBuild() {
     state.build = { ...r, roundTripMs: performance.now() - t0, rev: my }
     state.buildError = null
     state.busy = false
+    renderCalc()
     view.setStale(false)
     state.overhang = overhangs(r.part.positions, r.part.indices, { angle: (recipe.print && recipe.print.overhang) || 45 })
     view.setOverhangs(state.showOverhang ? state.overhang.mask : null)
@@ -289,6 +312,15 @@ async function runBuild() {
     releaseLoad()
     state.busy = false
     state.progress = null
+    renderCalc()
+    if (e && e.cancelled) {
+      // ended by the person: no mistake of the recipe; the model on screen stays (marked stale) until the next change
+      state.cancelled = true
+      state.buildError = null
+      view.setStale(true)
+      render()
+      return
+    }
     state.buildError = { code: e.code || 'internal', args: e.args || {}, message: e.message, step: e.step ?? -1, path: e.path || '' }
     if (e.fatal) log('worker-error', { message: e.message })
     view.setStale(true)
@@ -340,7 +372,8 @@ function renderChips() {
   const add = (text, cls = '', title = '') => c.append(h('span', { class: `chip ${cls}`, text, title }))
   if (!state.recipe) return
   if (state.buildError) isNotice(state.buildError) ? add(T('chip_noprecise'), 'warn', T('chip_noprecise_tip')) : add(T(errorChip(state.buildError)), 'bad')
-  else if (state.progress && (state.busy || !state.build)) add(progressText(state.progress), 'warn')
+  else if (state.cancelled) add(T('chip_cancelled'), 'warn')
+  else if (state.progress && state.progress.phase !== 'build' && (state.busy || !state.build)) add(progressText(state.progress), 'warn')
   else if (!state.build) add(state.kernelReady.mesh ? T('chip_busy') : T('chip_loading'))
   if (state.build && !state.buildError) {
     const a = state.build.analysis
@@ -384,6 +417,9 @@ function renderBanner() {
     text = linePrefix(e) + explain(lang, e) + (state.build ? ' ' + T(isNotice(e) ? 'notice_kept' : 'error_kept') : '')
     if (e.code === 'worker') text = T('worker_failed')
     cls = isNotice(e) ? 'warn' : 'bad' // no precise kernel in this edition: the recipe is fine, so it is a notice
+  } else if (state.cancelled) {
+    text = T('calc_cancelled')
+    cls = 'warn'
   } else if (flash) {
     text = flash
     cls = 'warn'

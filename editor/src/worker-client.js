@@ -9,6 +9,15 @@ export class Superseded extends Error {
   }
 }
 
+// The person ended a calculation (the Cancel button). Not a mistake of the recipe: the page keeps the model it has and waits for the next change.
+export class Cancelled extends Error {
+  constructor() {
+    super('the calculation was cancelled')
+    this.cancelled = true
+    this.code = 'cancelled'
+  }
+}
+
 export function createWorkerClient({ spawn, hardAbortMs = 250, now = () => performance.now(), onRespawn = () => {}, onProgress = () => {} }) {
   let worker = null
   let seq = 0
@@ -74,6 +83,22 @@ export function createWorkerClient({ spawn, hardAbortMs = 250, now = () => perfo
         }
         pump()
       })
+    },
+    // End the running BUILD on purpose (ending the worker is the only way to stop WebAssembly); false when nothing is building. A wall scan or a STEP copy is not cut short.
+    cancel() {
+      if (!inflight || inflight.kind !== 'build') return false
+      const cur = inflight
+      inflight = null
+      try {
+        worker.terminate()
+      } catch {
+        // gone already
+      }
+      worker = null
+      cur.reject(new Cancelled())
+      onRespawn()
+      pump() // a request that waited behind it goes on with a fresh worker
+      return true
     },
     /** Drop what waits and end a running calculation (the page closes, or the engine changes). */
     abort() {
