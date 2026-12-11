@@ -181,7 +181,7 @@ span.tw { display: inline-block; cursor: default; }
 .msg.hide { display: none; }
 .chip { position: absolute; left: 8px; bottom: 8px; z-index: 4; max-width: calc(100% - 16px); padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--card) 94%, transparent); line-height: 1.4; user-select: text; overflow-wrap: anywhere; }
 .chip.hint { color: var(--muted); }
-.drop { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.drop { position: absolute; inset: 0; z-index: 5; display: flex; align-items: safe center; justify-content: center; padding: 16px; overflow: auto; background: color-mix(in srgb, var(--bg) 70%, transparent); }
 body:not(.has-model) .drop { background: var(--bg); } /* nothing to see behind it: the empty view has the colour of the theme, not of a stored scene background */
 .drop-card { max-width: 440px; width: 100%; padding: 20px 20px 16px; text-align: center; border: 2px dashed var(--border); border-radius: calc(var(--radius) * 2); background: var(--card); }
 .drop.over .drop-card { border-color: var(--on); background: color-mix(in srgb, var(--on) 12%, var(--card)); }
@@ -513,7 +513,8 @@ button.mini-ic:hover:not(:disabled):not([aria-pressed="true"]) { background: var
 button.mini-ic[aria-pressed="true"] { text-shadow: none; }
 .parts-count { margin: var(--gap-2) 0 0; font-size: var(--fs-xs); }
 #col-l #tp-parts > #part-sec { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-#col-l #part-sec .tree-wrap { flex: 1 1 auto; min-height: 120px; }
+#col-l #part-sec .tree-wrap { flex: 1 1 auto; min-height: auto; } /* never shorter than its tool strip: with the parts table and the size filter below (G-S1) a fixed 120 px let the strip run over the slider (seen in Orca, item 1142) */
+#col-l #part-sec .tree-wrap > .parts { contain: size; min-height: 120px; } /* the list scrolls: its rows give the wrap no height, so the wrap's minimum is the strip or these 120 px */
 .card-files .card-act { display: inline-flex; align-items: center; gap: var(--gap-1); }
 .file-rows .frow { display: flex; align-items: center; gap: var(--gap-3); min-width: 0; }
 .file-rows .frow > svg.i { color: var(--muted); }
@@ -535,3 +536,23 @@ button.mini-ic[aria-pressed="true"] { text-shadow: none; }
 body.narrow #status .st-extra { display: none; } /* under 520 px only the triangles and the zoom stay */
 .cube-focus { position: absolute; left: 0; right: 0; top: 100%; text-align: center; font-size: var(--fs-s); font-weight: 600; color: var(--fg); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); pointer-events: none; }
 #status-version { flex: none; margin-left: var(--gap-3); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+
+/* ---- parts table and small-parts filter (G-S1, part-bom-ui.js): grid of four columns; a long table draws only the rows in view ---- */
+.small-host { margin: var(--gap-3) 0 0; }
+.small-host input[type="range"] { width: 100%; margin: 0; }
+.small-row { margin-bottom: var(--gap-1); }
+.bom-card { margin: var(--gap-3) 0 0; border-top: 1px solid var(--border); padding-top: var(--gap-2); }
+.bom-card > summary { cursor: pointer; font-size: var(--fs-s); color: var(--muted); font-weight: 600; padding: var(--gap-1) 0; user-select: none; }
+.bom-bar { justify-content: space-between; align-items: center; margin: 0 0 var(--gap-2); }
+.bom-scroll { max-height: 320px; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); scrollbar-width: thin; }
+.bom-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) 3.2em minmax(0, 5em); align-items: center; gap: var(--gap-2); height: 24px; padding: 0 var(--gap-2); font-size: var(--fs-s); cursor: default; }
+.bom-head { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--border); font-weight: 600; }
+.bom-sort { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bom-row:not(.bom-head):hover { background: var(--accent); }
+.bom-row.sel { background: var(--on-soft); outline: 1px solid var(--on); outline-offset: -1px; color: var(--on-text); }
+.bom-row.some { box-shadow: inset 3px 0 0 var(--on); }
+.bom-row.cur { outline: 1px dashed var(--muted); outline-offset: -1px; }
+.bom-scroll:focus-visible { outline: 2px solid var(--orca-ring, var(--on)); outline-offset: 1px; }
+.bom-c { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bom-count, .bom-size { text-align: right; font-variant-numeric: tabular-nums; }
+.bom-spacer { flex: none; }

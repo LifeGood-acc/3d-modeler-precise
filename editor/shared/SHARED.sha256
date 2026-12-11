@@ -1,5 +1,5 @@
 # copies of the shared code of the 3D Model Viewer and STEP Viewer 3D plugins (checksums of the files in this folder)
-1205df3d5bc8c97eff5c625dc3f92b557e23ce7f8844838d7f910520ee71b460  shell.css
+3cd930f3203f64a3af80bdff9e972b448c6683ada77b20d146004cee2f33218c  shell.css
 cb20ea3adf3c69d84f46bd6e6ed6172812397cb6dac4a6a8e632184e719200da  shell.js
 ed6d83a9000447cd37f9c8092bb5db7db5d21051fc21e097a63f8ff6e7eb1f0e  popover.js
 ab7dcf6690c897a6dc88724c033d6f4798d8330616105c8fb5f279b7fa93a501  icons.js
