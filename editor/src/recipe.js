@@ -10,6 +10,7 @@ export const VERSION = 1
 export const MAX_TEXT = 1 << 20 // bytes of recipe text a reader looks at
 export const MAX_FEATURES = 200
 export const MAX_INSTANCES = 2000
+export const MAX_INSTANCES_PRECISE = 400 // the precise kernel (OpenCascade) slows down faster than the number of instances: measured on the flange example, 400 holes 9 s, 500 20 s, 600 34 s, 2000 over 5 min and about 3 GB (item 1236)
 export const MAX_POINTS = 1000
 export const MAX_VALUE = 1e5 // mm: anything larger is a typo (1e30 used to give an "empty but valid" solid)
 export const MAX_JSON_DEPTH = 24
@@ -198,7 +199,20 @@ export function planRecipe(recipe, overrides = {}) {
     if (engine === 'precise') fail('the recipe asks for the precise kernel ("engine": "precise"), which is not included in this edition: remove "engine" or set it to "auto"', { path: 'engine', code: 'noprecise_engine', args: {} })
   }
   if (needsPrecise && engine === 'mesh') fail(`feature ${steps.find((st) => st.modifier).index + 1}: ${steps.find((st) => st.modifier).type} needs the precise kernel, but the recipe says "engine": "mesh"`, { step: steps.find((st) => st.modifier).index, path: 'engine', code: 'enginemesh', args: { n: steps.find((st) => st.modifier).index + 1 } })
-  return { name: typeof recipe.name === 'string' ? recipe.name : '', params, steps, parts, print: recipe.print || {}, triEstimate: budget, needsPrecise, engine: needsPrecise || engine === 'precise' ? 'precise' : 'mesh' }
+  const chosen = needsPrecise || engine === 'precise' ? 'precise' : 'mesh'
+  if (chosen === 'precise') checkPreciseLimit(steps, needsPrecise)
+  return { name: typeof recipe.name === 'string' ? recipe.name : '', params, steps, parts, print: recipe.print || {}, triEstimate: budget, needsPrecise, engine: chosen }
+}
+
+// The precise kernel (OpenCascade) calculates at most MAX_INSTANCES_PRECISE repeated tools; fails with a message that names the way out. The command line calls it too when `--engine precise` forces the kernel.
+export function checkPreciseLimit(steps, needsPrecise) {
+  let total = 0
+  for (const st of steps) {
+    if (st.placements.length > 1) total += st.placements.length // a single placement is no pattern: only repeated tools slow the kernel down
+    if (total <= MAX_INSTANCES_PRECISE) continue
+    const hint = needsPrecise ? 'fewer instances, or leave out the fillet, chamfer or shell (only the precise kernel can make them)' : 'fewer instances, or set "engine": "mesh" (the mesh kernel calculates up to ' + MAX_INSTANCES + ')'
+    throw new RecipeError(`feature ${st.index + 1}: the precise kernel calculates at most ${MAX_INSTANCES_PRECISE} instances (this recipe has ${total} so far; more than that takes minutes and several GB of memory): ${hint}`, { step: st.index, path: `features[${st.index}]`, code: needsPrecise ? 'preciselimit_mod' : 'preciselimit', args: { n: st.index + 1, max: MAX_INSTANCES_PRECISE, total, mesh: MAX_INSTANCES } })
+  }
 }
 
 /** The first pair of polygon edges that cross (not just neighbours that share a corner), or null. O(n²), n <= 1000. */

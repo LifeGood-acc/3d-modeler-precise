@@ -57,7 +57,7 @@ function build(recipeObject) {
   const t0 = performance.now()
   const recipe = checkRecipe(recipeObject)
   const plan = planRecipe(recipe)
-  const b = buildPlanOcc(R, oc, plan)
+  const b = buildPlanOcc(R, oc, plan, (d) => self.postMessage({ type: 'progress', phase: 'build', ...d }))
   const t1 = performance.now()
   try {
     const m = resultOfOcc(R, b, recipe.name || '')

@@ -1,6 +1,6 @@
 import { h, openDialog } from './ui.js'
 import { edition } from './src/edition.js'
-import { exportFormat, exportName, estimateExport, sizeVerdict, EXPORT_FORMATS, EXPORT_KINDS, IMAGE_FORMAT, FILM_FORMAT, IMAGE_SIZES, FILM_SIZES, FILM_SECONDS, exportChoices, mediaName, estimateImage } from './src/exports.js'
+import { exportFormat, exportName, estimateExport, exportVerdict, EXPORT_FORMATS, EXPORT_KINDS, IMAGE_FORMAT, FILM_FORMAT, IMAGE_SIZES, FILM_SIZES, FILM_SECONDS, exportChoices, mediaName, estimateImage } from './src/exports.js'
 
 // The Export dialog: choose what to save (a 3D file, a picture of the view, a turntable film), make the copy, then "Save as…" (two steps, because Orca wants a click
 // for the save dialog). `ctx` is what app.js shares: { state, T, fmt, log, toast, prefs, savePrefs, rev(), clientFor, keepPrecise, engineFor, progressText, setProgressHook, view }.
@@ -176,8 +176,7 @@ export function openExportDialog(ctx) {
             makeBtn.focus()
             return
           }
-          const verdict = sizeVerdict(bytes.length)
-          if (verdict && verdict.save === false) {
+          if (exportVerdict(bytes.length, kind, format) === 'too-large') {
             info.textContent = T('ex_toobig', { size: fmt(bytes.length / 1e6, 1) + ' ' + T('mb') })
             makeBtn.disabled = false
             makeBtn.focus()

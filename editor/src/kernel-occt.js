@@ -26,7 +26,7 @@ export function describeFailure(oc, e) {
   return String((e && e.message) || e).slice(0, 160)
 }
 
-export function buildPlanOcc(R, oc, plan) {
+export function buildPlanOcc(R, oc, plan, onStep = null) {
   const live = []
   const all = [] // every object ever kept, so undeleted() can tell whether dispose() gave everything back
   const keep = (o) => {
@@ -48,7 +48,7 @@ export function buildPlanOcc(R, oc, plan) {
     }
   }
   try {
-    return { ...execute(R, oc, plan, keep), plan, dispose, undeleted }
+    return { ...execute(R, oc, plan, keep, onStep), plan, dispose, undeleted }
   } catch (e) {
     dispose()
     if (e instanceof RecipeError) throw e
@@ -56,7 +56,7 @@ export function buildPlanOcc(R, oc, plan) {
   }
 }
 
-function execute(R, oc, plan, keep) {
+function execute(R, oc, plan, keep, onStep = null) {
   // ----- 2D profiles -----
   function drawing(p) {
     let d
@@ -292,10 +292,12 @@ function execute(R, oc, plan, keep) {
   }
 
   // ----- run the steps, part by part -----
+  let done = 0
   const runSteps = (steps) => {
     let body = null
     let known = null // the bounding box of the body after its last solid step
     for (const st of steps) {
+      if (onStep) onStep({ done: done++, total: plan.steps.length, name: st.name || st.type, type: st.type, index: st.index }) // the page shows which feature the kernel is on (WebAssembly cannot be interrupted, so this is the only news it can give)
       try {
         if (st.modifier) {
           const sh = st.shape

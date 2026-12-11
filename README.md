@@ -67,7 +67,7 @@ angle of 10° or more; never the seam of a cylinder or a smooth join). A rule th
 
 A recipe is **data**: nothing in it is executed. Every field is looked up in a table, an unknown key is an error, expressions go through a hand-written parser
 (`+ - * / % ^`, parentheses, parameter names, `pi`, `sin cos tan` in degrees, `sqrt abs round floor ceil min max hypot`). Polygon profiles may be written either way round (a clockwise one is turned), must not cross themselves. Limits: 200 features, 2000
-instances of a pattern, 200 characters per expression, 1 MiB of text, values up to 100 000 mm, a triangle budget of 1.5 M for the tools of one recipe.
+instances of a pattern (400 when the precise kernel calculates it: 400 holes take about 9 s and 600 about 34 s, depending on the load of the Mac), 200 characters per expression, 1 MiB of text, values up to 100 000 mm, a triangle budget of 1.5 M for the tools of one recipe.
 Z is up (the print convention); GLB copies are turned to Y up. The full field list is `docs/FORMAT.md` (and `docs/3dparam.schema.json`, generated from the reader's tables); how an agent writes a recipe is `docs/AGENT-GUIDE.md`; examples are in `examples/`.
 
 ## The agent bridge

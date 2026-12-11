@@ -130,3 +130,27 @@ test('every element id the page script looks up exists in index.html or is made 
   const madeInScript = new Set([...app.matchAll(/\bid: '([\w-]+)'/g)].map((m) => m[1]))
   for (const m of app.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.has(m[1]) || madeInScript.has(m[1]), `#${m[1]}`)
 })
+
+// every copy in editor/shared is the file in the canonical shared folder, apart from its header line (the first line says "do not edit the copies")
+function canonicalShared() {
+  return [join(root, '..', '..', 'plugins', '_shared'), join(root, '..', '_shared'), join(root, '..', '..', '_shared')].find((p) => existsSync(join(p, 'sync-shared.sh')))
+}
+test('every editor/shared copy equals the canonical file in the shared folder (header line excepted)', (t) => {
+  const canon = canonicalShared()
+  if (!canon) return t.skip('no shared folder next to this folder (a plain copy of the plugin): nothing to compare with')
+  const body = (p) => readFileSync(p, 'utf8').split('\n').slice(1).join('\n')
+  const dir = join(root, 'editor', 'shared')
+  const bad = []
+  for (const f of readdirSync(dir)) {
+    if (f === 'SHARED.sha256') continue
+    if (!existsSync(join(canon, f))) bad.push(`${f}: not in the shared folder`)
+    else if (body(join(dir, f)) !== body(join(canon, f))) bad.push(`${f}: differs from the shared folder`)
+  }
+  assert.deepEqual(bad, [], 'run the shared folders sync script and commit the copies')
+})
+test('dev/browser.mjs equals the canonical file in the shared folder (header line excepted)', (t) => {
+  const canon = canonicalShared()
+  if (!canon || !existsSync(join(canon, 'dev', 'browser.mjs'))) return t.skip('no shared folder next to this folder: nothing to compare with')
+  const body = (p) => readFileSync(p, 'utf8').split('\n').slice(1).join('\n')
+  assert.equal(body(join(root, 'dev', 'browser.mjs')), body(join(canon, 'dev', 'browser.mjs')), 'copy dev/browser.mjs from the shared folder again')
+})

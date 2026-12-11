@@ -1,12 +1,13 @@
 // A minimal headless-Chrome driver for the end-to-end tests (Chrome DevTools protocol over a WebSocket; no packages).
 //   const b = await launch(); await b.open('/h/index.html?file=...'); await b.waitFor('...'); const v = await b.ev('...'); await b.shot('x.png'); await b.close()
-// Needs Google Chrome (or set CHROME) and python3. The page is served by dev/harness_server.py with Orca's frame policy.
+// Needs the Playwright headless shell (or set CHROME) and python3. The page is served by dev/harness_server.py with Orca's frame policy.
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { browserPath } from './browser.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -27,7 +28,7 @@ export async function launch({ width = 1100, height = 720, dark = false } = {}) 
   const port = await freePort()
   const cport = await freePort()
   const server = spawn('python3', [join(here, 'harness_server.py'), String(port)], { stdio: 'ignore' })
-  const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${cport}`, '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--no-first-run', '--hide-scrollbars', `--window-size=${width},${height}`, `--user-data-dir=${join(dir, 'profile')}`, ...(dark ? ['--force-dark-mode'] : []), 'about:blank'], { stdio: 'ignore' })
+  const chrome = spawn(browserPath(), [`--remote-debugging-port=${cport}`, '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--no-first-run', '--hide-scrollbars', `--window-size=${width},${height}`, `--user-data-dir=${join(dir, 'profile')}`, ...(dark ? ['--force-dark-mode'] : []), 'about:blank'], { stdio: 'ignore' })
   let targets
   for (let i = 0; i < 100; i++) {
     try {

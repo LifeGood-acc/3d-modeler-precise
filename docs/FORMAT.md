@@ -39,7 +39,7 @@ All steps may have `type` (required), `name` and `part`: steps with the same `pa
 | `shell` | `thickness`, `open` (`"top"`, `"bottom"`) | precise kernel; hollows the body and removes the flat face at the top or bottom (the body needs one) |
 
 Placement: `at` [x, y, z]; `rotate` [rx, ry, rz] degrees (x, then y, then z); `positions` [[x, y], ...] (copies at these offsets from `at`); `pattern` `{ kind: "linear", n: [nx, ny], d: [dx, dy] }` or
-`{ kind: "circular", n, angle (default 360), center [x, y] }`; `mirror` `"x"`, `"y"` or `"z"` adds the mirror image. At most 2000 copies in all.
+`{ kind: "circular", n, angle (default 360), center [x, y] }`; `mirror` `"x"`, `"y"` or `"z"` adds the mirror image. At most 2000 copies in all (400 when the precise kernel calculates the recipe: see Limits).
 
 Profiles: `{ kind: "rect", w, h, r? }`, `{ kind: "circle", d, segments? }`, `{ kind: "slot", length, width }`, `{ kind: "ngon", n, d }`, `{ kind: "polygon", points: [[x, y], ...] }` (3 to 1000 points, either direction, no self-crossing);
 every profile may have `offset` (mm, negative inward).
@@ -48,7 +48,7 @@ Edge rules (`fillet`, `chamfer`): `all`; `outer` (convex edges that are not hole
 
 ## Limits
 
-1 MiB of text, 24 levels of nesting, 200 features, 2000 pattern instances, 1000 polygon points, a triangle budget of 1.5 million for the tools of one recipe.
+1 MiB of text, 24 levels of nesting, 200 features, 2000 pattern instances (400 repeated tools for the precise kernel, measured: 400 holes 9 s, 500 20 s, 600 34 s), 1000 polygon points, a triangle budget of 1.5 million for the tools of one recipe.
 
 ## Clearance holes by screw size
 
