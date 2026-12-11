@@ -8,7 +8,7 @@ editor takes the change over. Runs fully offline.
 
 **This is the precise edition** (plugin id `3d-modeler-precise`). Besides the fast mesh kernel (manifold-3d) it ships the **precise kernel**: OpenCascade through replicad, loaded only when a recipe needs it. It adds the steps **fillet**, **chamfer** and **shell** on any shape and **STEP export**. The precise kernel is **LGPL-2.1** (OpenCascade, with the Open CASCADE exception); the plugin's own code stays MIT (see "Licenses" below). The small edition [3D Modeler](https://github.com/LifeGood-acc/3d-modeler) (`3d-modeler`, mesh kernel only, without any LGPL part) is a separate plugin. **Install only one of the two:** both open `.3dparam` files, so with both installed Orca offers two editors for the same file. In Orca this edition is called **3D Modeler Precise** (editor, panel, and an icon with a **P** badge).
 
-![Four-hole bolt-circle flange beside its editable parameters in 3D Modeler](docs/images/cover.png)
+![3D Modeler Precise: a soap dish with rounded corners, a rounded bottom, a hollow shell and a chamfered rim, built with the precise OpenCascade kernel](docs/images/cover.png)
 
 ### Try a bolt-circle flange
 

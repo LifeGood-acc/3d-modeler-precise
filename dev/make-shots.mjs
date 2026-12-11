@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Makes the store pictures in docs/images (enclosure 1600 x 1000, screenshots 1280 x 800, and one narrow 420 x 800 for the README only: the catalog wants screenshots of at least 1280 x 800) from the plugin's own templates and example
+// Makes the store pictures in docs/images (the catalog cover through dev/make-cover.mjs, see docs/COVER.md; enclosure 1600 x 1000, screenshots 1280 x 800, and one narrow 420 x 800 for the README only: the catalog wants screenshots of at least 1280 x 800) from the plugin's own templates and example
 // recipes, in headless Chrome through the harness (dev/cdp.mjs). Nothing here reads a file that is not part of the plugin folder. The pictures come from the
 // browser harness, not from the Orca window.   node dev/make-shots.mjs [out-dir]
 import { mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launch } from './cdp.mjs'
+import { makeCover } from './make-cover.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const plugin = resolve(here, '..')
@@ -36,18 +37,6 @@ try {
   await b.waitFor(`document.querySelector("#part-row-0").getAttribute("aria-pressed") === "true"`, 5000, "selected enclosure part")
   await b.waitFor(`document.getElementById("toast").hidden`, 6000, "selection toast dismissed")
   await shot("selection-dark.png")
-
-  await load(tpl("flange"), { w: 1152, h: 720, scale: 1600 / 1152 })
-  await b.click("#tab-params")
-  const originalVolume = await b.ev("window.__h.state.build.analysis.volume_mm3")
-  await b.ev(`(() => {
-    const field = document.querySelector("#pane input[data-name=bolts]")
-    field.value = "4"
-    field.dispatchEvent(new Event("input", { bubbles: true }))
-    field.dispatchEvent(new Event("change", { bubbles: true }))
-  })()`)
-  await b.waitFor(`window.__h.state.build.analysis.volume_mm3 > ${originalVolume}`, 10000, "four bolt holes")
-  await shot("cover.png")
 
   await load(tpl('plate'))
   await b.click('#tab-params')
@@ -95,3 +84,5 @@ try {
 } finally {
   await b.close()
 }
+// the catalog cover: the framed scene of dev/cover-scene.mjs (never the old unframed shot)
+await makeCover(out)

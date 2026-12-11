@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "3d-modeler-precise",
   "name": "3D Modeler Precise",
-  "version": "0.15.2",
+  "version": "0.15.3",
   "description": "Build solid parts from numbers: a .3dparam recipe becomes a closed 3D model to check and export, also as STEP. Precise edition: fillets, chamfers and shells via OpenCascade (LGPL-2.1). Install this or 3D Modeler, not both: both open .3dparam.",
   "license": "MIT AND LGPL-2.1-only",
   "icon": "editor/icon.png",

@@ -2,6 +2,15 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
+## 0.15.3
+
+Release notes: `RELEASE-NOTES-0.15.3.md`.
+
+- **New cover image:** the catalog cover shows the plugin's name, icon and a one-line description above a screenshot of a soap dish with rounded corners, a hollow shell and a chamfered rim, made with the precise kernel.
+- The README describes the new cover image.
+- Developer tools only: `dev/make-cover.mjs` and `dev/cover-scene.mjs` make the cover again from the plugin's own files (`docs/COVER.md`); `dev/make-shots.mjs` runs them at its end and no longer writes the old unframed cover.
+- No change to the plugin itself: same permissions (`sandboxed-ui`, no capabilities, no network, no `eval`).
+
 ## 0.15.2
 
 Release notes: `RELEASE-NOTES-0.15.2.md`.
