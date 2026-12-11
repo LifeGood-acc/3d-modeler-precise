@@ -80,37 +80,37 @@
     "newFiles": [
       {
         "id": "plate",
-        "title": "3D Modeler: Plate with holes",
+        "title": "3D Modeler Precise: Plate with holes",
         "extension": ".3dparam",
         "template": "editor/templates/plate.3dparam"
       },
       {
         "id": "angle",
-        "title": "3D Modeler: Angle bracket",
+        "title": "3D Modeler Precise: Angle bracket",
         "extension": ".3dparam",
         "template": "editor/templates/angle.3dparam"
       },
       {
         "id": "enclosure",
-        "title": "3D Modeler: Enclosure with lid",
+        "title": "3D Modeler Precise: Enclosure with lid",
         "extension": ".3dparam",
         "template": "editor/templates/enclosure.3dparam"
       },
       {
         "id": "spacer",
-        "title": "3D Modeler: Spacer",
+        "title": "3D Modeler Precise: Spacer",
         "extension": ".3dparam",
         "template": "editor/templates/spacer.3dparam"
       },
       {
         "id": "gear",
-        "title": "3D Modeler: Gear blank",
+        "title": "3D Modeler Precise: Gear blank",
         "extension": ".3dparam",
         "template": "editor/templates/gear-blank.3dparam"
       },
       {
         "id": "flange",
-        "title": "3D Modeler: Bolt-circle flange",
+        "title": "3D Modeler Precise: Bolt-circle flange",
         "extension": ".3dparam",
         "template": "editor/templates/flange.3dparam"
       },

@@ -12,7 +12,7 @@ editor takes the change over. Runs fully offline.
 
 ### Try a bolt-circle flange
 
-In the tab bar’s **+** menu, choose **3D Modeler: Bolt-circle flange**. In **Parameters**, change **Bolt count** from 6 to 4. The counterbored holes move to quarter turns around the 60 mm bolt circle. Use **Check** to inspect the part, then **Export…** to save a mesh copy.
+In the tab bar’s **+** menu, choose **3D Modeler Precise: Bolt-circle flange**. In **Parameters**, change **Bolt count** from 6 to 4. The counterbored holes move to quarter turns around the 60 mm bolt circle. Use **Check** to inspect the part, then **Export…** to save a mesh copy.
 
 ![Six-hole and four-hole flanges with the same outer diameter and bolt circle](docs/images/flange-bolt-count.png)
 
@@ -30,8 +30,8 @@ own "Save as" dialog (the plugin never learns the path); saving the recipe is Or
 
 ## Using it
 
-- **Open** a `*.3dparam` file (it opens in this editor), or make one with the **"+"** menu of the tab bar ("3D Modeler: Plate with holes", …). The panel
-  ("3D Modeler Precise" in the right sidebar) works without a file: pick a template, edit, export, or save the recipe with "Save recipe as…".
+- **Open** a `*.3dparam` file (it opens in this editor; with 3D Modeler installed too, choose "3D Modeler Precise" in the view toggle), or make one
+  with the **"+"** menu of the tab bar, for example "3D Modeler Precise: Plate with holes". The panel ("3D Modeler Precise" in the right sidebar) works without a file: pick a template, edit, export, or save the recipe with "Save recipe as…".
 - **Parameters**: a number or an expression (`width/2 - 5`, `max(a, b)`, `sin(30)*r`); ↑ ↓ change by 1 mm (⇧ 10, ⌥ 0.1). An error is explained under its row.
 - **Features**: the steps from top to bottom as a list and an editor: **+ Feature** (box, cylinder, sphere, extrusion, revolve, hole, fillet, chamfer, shell), move, copy, delete, and a form for the selected step with its numbers, position and rotation, **pattern** (in a row / in a circle), **mirror**, **counterbore and countersink**, a **clearance hole by screw size** (M1.6 to M12, series fine/medium/coarse; it only writes the number into the diameter, typed values stay; table and source in `editor/src/clearance.js`, not checked against the text of ISO 273), the **edge rules** of a fillet or chamfer (check boxes) and the profile of an extrusion. Every change is one undo step; a click marks the parameters the step uses.
 - **Check**: watertight, size, volume, weight (material and density), parts (a list when the recipe has several), holes, triangles, thinnest wall (a *hint* from a ray sample over a grid, not a proof) and **overhangs** (a hint: downward faces that lean out more than 45° and do not rest on the plate; tick "Mark overhangs in the view" to colour them; the limit is `print.overhang`).

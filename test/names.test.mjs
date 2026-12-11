@@ -78,3 +78,7 @@ test('editors that open the same file extension can be told apart in the view to
     }
   }
 })
+
+test('the templates are named as the Precise edition, so the + menu tells them from the small edition', () => {
+  for (const title of own.newFiles) assert.match(title, /^3D Modeler Precise: /, title)
+})
