@@ -18,7 +18,7 @@ test('every format opens in a tab up to 50 MiB, a copy over 50 MiB is saved but 
   assert.equal(exportVerdict(70 * MiB, 'image', 'png'), 'too-large')
   assert.equal(exportVerdict(60 * MiB, 'film', 'webm'), 'no-open')
 })
-test('the limits are exact: 50 MiB opens, one byte more does not, 64 MiB is still saved and one byte over the Save limit is refused', () => {
+test('the limits are exact: 50 MiB opens, one byte more does not, the Save limit is 64 MiB - 8192 bytes: that still passes, one byte more and 64 MiB are refused', () => {
   for (const f of ['obj', 'glb', 'stl']) {
     assert.equal(exportVerdict(50 * MiB, 'file', f), 'opens', f)
     assert.equal(exportVerdict(50 * MiB + 1, 'file', f), 'no-open', f)
