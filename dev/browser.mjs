@@ -3,12 +3,13 @@
 // Load it without a system-wide install:  npx playwright install chromium-headless-shell
 // CHROME may name another headless browser binary; a program in an .app bundle (also behind a link) or a missing file is an error.
 import { accessSync, constants, existsSync, readdirSync, realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 export const INSTALL = 'npx playwright install chromium-headless-shell'
 
-const inAppBundle = (p) => p.split('/').some((part) => part.endsWith('.app'))
+const inAppBundle = (p) => p.split(/[\\/]/).some((part) => part.endsWith('.app'))
 
 /** Why this browser is not started, or null. Checks the given path and where it really points. */
 export function refuseReason(path) {
@@ -18,9 +19,20 @@ export function refuseReason(path) {
   return null
 }
 
-const cacheDirs = () => {
-  const env = process.env.PLAYWRIGHT_BROWSERS_PATH
-  return env && env !== '0' ? [env] : [join(homedir(), 'Library', 'Caches', 'ms-playwright')]
+// Where Playwright keeps its browsers (its own rules): PLAYWRIGHT_BROWSERS_PATH, where 0 means "inside the playwright-core package"
+// (node_modules/playwright-core/.local-browsers); else the cache of the platform. Parameters only so that a test can name another system.
+export function cacheDirs(platform = process.platform, env = process.env, home = homedir()) {
+  const set = env.PLAYWRIGHT_BROWSERS_PATH
+  if (set === '0') {
+    const dirs = []
+    try { dirs.push(join(dirname(createRequire(join(process.cwd(), 'x.js')).resolve('playwright-core/package.json')), '.local-browsers')) } catch { /* not installed here */ }
+    dirs.push(join(process.cwd(), 'node_modules', 'playwright-core', '.local-browsers'))
+    return dirs
+  }
+  if (set) return [set]
+  if (platform === 'win32') return [join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'ms-playwright')]
+  if (platform === 'darwin') return [join(home, 'Library', 'Caches', 'ms-playwright')]
+  return [join(env.XDG_CACHE_HOME || join(home, '.cache'), 'ms-playwright')]
 }
 
 const executable = (p) => { try { accessSync(p, constants.X_OK); return true } catch { return false } }
@@ -39,7 +51,7 @@ export function browserPath() {
     const dirs = readdirSync(base).filter((n) => n.startsWith('chromium_headless_shell-')).sort((a, b) => +b.split('-').at(-1) - +a.split('-').at(-1))
     for (const d of dirs) {
       for (const sub of readdirSync(join(base, d))) {
-        const bin = join(base, d, sub, 'chrome-headless-shell')
+        const bin = join(base, d, sub, process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell')
         if (existsSync(bin) && executable(bin)) return bin
       }
     }
