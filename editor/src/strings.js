@@ -472,6 +472,8 @@ const de = {
   e_unknownparam: 'Der Parameter „{name}“ steht nicht im Rezept (bekannt: {known}).',
   e_revolve: 'Schritt {n}: Eine Rotation braucht eine Punktliste (polygon), deren Punkte alle x ≥ 0 haben (x ist der Abstand von der Achse).',
   e_toocomplex: 'Schritt {n}: Das Rezept ist zu aufwendig (etwa {tris}k Dreiecke an Werkzeugen, höchstens {max}k): weniger Wiederholungen oder weniger Segmente.',
+  e_preciselimit: 'Schritt {n}: Der präzise Rechenkern schafft höchstens {max} Wiederholungen (hier schon {total}); mehr dauert Minuten und braucht mehrere GB Speicher. Weniger Wiederholungen oder „engine“: „mesh“ setzen (der Netz-Kern schafft bis {mesh}).',
+  e_preciselimit_mod: 'Schritt {n}: Der präzise Rechenkern schafft höchstens {max} Wiederholungen (hier schon {total}). Weniger Wiederholungen oder Abrundung, Fase und Schale weglassen (nur der präzise Kern kann sie).',
   e_internal: 'Interner Fehler beim Rechnen.',
   e_kernelbroken: 'Der präzise Rechenkern ließ sich nicht laden: Die Dateien des Plugins sind beschädigt oder unvollständig (ein Teil des Moduls fehlt, ist verändert oder steht in falscher Reihenfolge). Bitte das Plugin neu installieren; am Rezept liegt es nicht.',
   e_kernelstart: 'Der präzise Rechenkern ließ sich nicht starten. Bitte den Editor neu öffnen; hilft das nicht, das Plugin neu installieren. Am Rezept liegt es nicht.',

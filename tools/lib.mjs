@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import Module from '../editor/vendor/manifold.js'
-import { parseRecipe, planRecipe, RecipeError } from '../editor/src/recipe.js'
+import { parseRecipe, planRecipe, RecipeError, checkPreciseLimit } from '../editor/src/recipe.js'
 import { buildPlan, resultOf, wallScan } from '../editor/src/kernel-manifold.js'
 import { exportFormat, EXPORT_FORMATS } from '../editor/src/exports.js'
 import { overhangs } from '../editor/src/overhang.js'
@@ -31,6 +31,7 @@ function overhangOf(recipe, part) {
 export async function buildFromText(text, { overrides = {}, minWall, engine } = {}) {
   const recipe = parseRecipe(text)
   const plan = planRecipe(recipe, overrides)
+  if (engine === 'precise' && plan.engine !== 'precise') checkPreciseLimit(plan.steps, false) // the command line forces the precise kernel: the same limit
   if ((engine || plan.engine) === 'precise') return buildPrecise(recipe, plan, minWall, overhangOf)
   const M = await loadManifold()
   const b = buildPlan(M, plan)
