@@ -1,5 +1,7 @@
 # 3D Modeler Precise (Orca plugin)
 
+English · [Deutsch](README.de.md)
+
 <img src="editor/icon.png" width="96" height="96" alt="3D Modeler Precise logo, a white extrusion arrow above a block on a green tile, with an amber P badge">
 
 Build solid parts from numbers. A **recipe** (a small `.3dparam` JSON file: parameters and steps) becomes a closed 3D model you can see, measure, check for
@@ -9,6 +11,8 @@ editor takes the change over. Runs fully offline.
 **This is the precise edition** (plugin id `3d-modeler-precise`). Besides the fast mesh kernel (manifold-3d) it ships the **precise kernel**: OpenCascade through replicad, loaded only when a recipe needs it. It adds the steps **fillet**, **chamfer** and **shell** on any shape and **STEP export**. The precise kernel is **LGPL-2.1** (OpenCascade, with the Open CASCADE exception); the plugin's own code stays MIT (see "Licenses" below). The small edition [3D Modeler](https://github.com/LifeGood-acc/3d-modeler) (`3d-modeler`, mesh kernel only, without any LGPL part) is a separate plugin. **Both can be installed together**, and this edition is recommended for fillets, chamfers, shells and STEP. Both open `.3dparam` files; with both installed, Orca opens such a file in 3D Modeler (Orca picks between two default editors by plugin id, and a plugin cannot change that), so choose **3D Modeler Precise** in the view toggle above the file. The pick holds for that file until Orca is restarted. In Orca this edition is called **3D Modeler Precise** (editor, panel, and an icon with a **P** badge).
 
 ![3D Modeler Precise: a soap dish with rounded corners, a rounded bottom, a hollow shell and a chamfered rim, built with the precise OpenCascade kernel](docs/images/cover.png)
+
+[Using it](#using-it) · [Recipe format](#the-recipe-format-version-1) · [Agent bridge](#the-agent-bridge) · [Installation](#install) · [Tests](#tests)
 
 ### Try a bolt-circle flange
 
@@ -37,7 +41,9 @@ own "Save as" dialog (the plugin never learns the path); saving the recipe is Or
 - **Check**: watertight, size, volume, weight (material and density), parts (a list when the recipe has several), holes, triangles, thinnest wall (a *hint* from a ray sample over a grid, not a proof) and **overhangs** (a hint: downward faces that lean out more than 45° and do not rest on the plate; tick "Mark overhangs in the view" to colour them; the limit is `print.overhang`).
 - **Recipe**: the same file as text; what an agent writes.
 - **Export…**: choose a format (3MF, STL, GLB, OBJ, PLY, STEP), "Make copy", then "Save as…" (Orca wants a click in the dialog for the save). The recipe stays unchanged.
-- Keys: `R` show all, `1`–`7` views, `D` dimensions, `P` panel, `E` export, `⌘Z` / `⇧⌘Z` undo/redo, `⌘S` hand over to Orca (which saves).
+- Keys: `R` show all, `1`–`8` views, `D` dimensions, `P` panel, `E` export, `⌘Z` / `⇧⌘Z` undo/redo, `⌘S` hand over to Orca (which saves).
+
+![Set parameters, build CAD features, check the model, and export.](docs/images/workflow.svg)
 
 ## The recipe format (version 1)
 
@@ -97,13 +103,13 @@ The toolbar follows the viewers: View ▾ · [Surface ⇄ | Appearance ▾] · M
 
 ## Tests
 
-`orca plugin test .` (unit tests, fuzz, repo rules), `orca plugin check .`, `orca plugin validate .`, and the browser tests `node dev/e2e-modeler.mjs` (needs Google Chrome and python3: loads
+`orca plugin test .` (unit tests, fuzz, repo rules), `orca plugin check .`, `orca plugin validate .`, and the browser tests `node dev/e2e-modeler.mjs` (needs the Playwright Chromium headless shell and python3: loads
 the editor under Orca's frame policy, edits, undoes, exports the formats and compares the bytes with what Node makes from the same recipe), `e2e-m4.mjs`, `e2e-keys.mjs` (real key events and Chrome's accessibility tree, not a screen reader), `e2e-export.mjs` (PNG and WebM measured) and `e2e-measure.mjs` (real clicks against known sizes).
 `dev/e2e-precise.mjs` is the browser test of the precise kernel (`CHROME=<headless shell of Playwright Chromium> node dev/e2e-precise.mjs`); `sh dev/e2e-all.sh [log-folder]` runs all browser tests one after the other and prints the exit code of each. `FUZZ_N=150000 node --test test/fuzz.test.mjs` runs a longer fuzz.
 
 ## Install
 
-To try a checkout or the release folder directly: `orca plugin dev load <folder>`. Released versions would be Git tags `v<version>` of a public repository with the topic `orca-plugin`; Orca's plugin directory lists such repositories. Once it is listed: in Orca open **Settings → Plugins**, find **3D Modeler Precise**, check what it can access (nothing), install and enable it.
+To try a checkout or the release folder directly: `orca plugin dev load <folder>`. Release tags `v<version>` are hosted in [this repository](https://github.com/LifeGood-acc/3d-modeler-precise); Orca's plugin directory lists public repositories with the topic `orca-plugin`. Once it is listed: in Orca open **Settings → Plugins**, find **3D Modeler Precise**, check what it can access (nothing), install and enable it.
 
 ## Licenses
 
@@ -117,9 +123,18 @@ This is not legal advice; the duties come from the license texts.
 
 ## Development
 
+Run the existing Node test suite without Orca using Node.js 20 or newer and Python 3 (for test fixtures where needed):
+
+```sh
+npm ci
+npm test
+```
+
+For browser tests, install the Playwright headless shell with `npx playwright install chromium-headless-shell`. Orca-specific validation and in-app smoke tests require the Orca desktop CLI.
+
 ```sh
 orca plugin validate . && orca plugin check . && orca plugin test .
-node --test test/                            # unit tests, fuzz, repository rules and the precise kernel
+npm test                                     # unit tests, fuzz, repository rules and the precise kernel
 npm ci && npm run build                      # rebuild editor/vendor from the locked npm packages (package-lock.json); the result must equal the committed files
 npm run verify-build                         # the same comparison without writing (also: node dev/vendor.mjs --check, offline)
 sh dev/privacy-check.sh                      # no private data in any file or in the whole Git history (0 findings expected)
@@ -129,4 +144,4 @@ node dev/e2e-modeler.mjs                     # browser tests in headless Chrome 
 
 ## Support
 
-Bugs and wishes: [GitHub issues](https://github.com/LifeGood-acc/3d-modeler/issues). Please attach no private models; a description or a recipe is enough.
+Bugs and wishes: [GitHub issues](https://github.com/LifeGood-acc/3d-modeler-precise/issues). Please attach no private models; a description or a recipe is enough.

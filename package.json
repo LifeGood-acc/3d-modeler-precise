@@ -2,7 +2,7 @@
   "name": "3d-modeler-precise",
   "version": "0.16.1",
   "private": true,
-  "description": "Build and test tooling for the small edition of the 3D Modeler plugin for Orca. The plugin itself needs no build step to run; npm is only used to fetch the third-party files in editor/vendor.",
+  "description": "Build and test tooling for the precise edition of the 3D Modeler plugin for Orca. The plugin itself needs no build step to run; npm is only used to fetch the third-party files in editor/vendor.",
   "license": "MIT AND LGPL-2.1-only",
   "type": "module",
   "engines": {
@@ -11,7 +11,7 @@
   "scripts": {
     "build": "node dev/build.mjs",
     "verify-build": "node dev/build.mjs --check",
-    "test": "node --test test/",
+    "test": "node dev/test.mjs",
     "privacy": "sh dev/privacy-check.sh"
   },
   "dependencies": {
