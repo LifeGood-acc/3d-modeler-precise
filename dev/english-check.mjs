@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// English check: every public text of this repository is English (owner's decision, 10.12.2026).
+// English check: public texts are English, except for the linked German root README.
 //
 //   node dev/english-check.mjs          exit 0 = no German sentence found, exit 1 = findings (listed as file:line: text)
 //
@@ -81,11 +81,14 @@ export function jsonTextLines(text) {
   return text.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => !/"de"\s*:/.test(l));
 }
 
+const GERMAN_README = 'README.de.md';
+const ENGLISH_README = 'README.md';
+
 const SKIP = /^(node_modules|editor\/vendor|licenses)\/|^THIRD_PARTY_NOTICES\.md$|(^|\/)[a-z-]*-strings\.js$|^editor\/src\/strings[^/]*\.js$/;
 
 /** Which reader a tracked file goes through, or null when it is not a public text of this check. */
 export function kindOf(file) {
-  if (SKIP.test(file)) return null;
+  if (file === GERMAN_README || SKIP.test(file)) return null;
   if (/\.md$/i.test(file)) return 'md';
   if (file === 'orca-plugin.json' || file === 'package.json') return 'json';
   if (/^(editor|tools)\/.*\.(m?js|css|html)$/.test(file)) return 'comments';
@@ -101,10 +104,32 @@ export function checkText(file, text) {
   return out;
 }
 
+/** Validate the bidirectional translation links in actual Markdown prose. */
+export function translationLinkProblems(english, german) {
+  function linksTo(text, target) {
+    if (typeof text !== 'string') return false;
+    return markdownLines(text).some(([, line]) => {
+      const prose = line.replace(/\x60[^\x60]*\x60/g, '');
+      const links = prose.matchAll(/(?<!!)\[[^\]\n]+\]\(\s*(?:\.\/)?([^\s)#]+)(?:#[^\s)]*)?\s*\)/g);
+      return [...links].some((match) => match[1] === target);
+    });
+  }
+  const out = [];
+  if (typeof german !== 'string') {
+    out.push({ file: GERMAN_README, line: 1, reason: 'German README is missing', text: '' });
+    return out;
+  }
+  if (!linksTo(english, GERMAN_README)) out.push({ file: ENGLISH_README, line: 1, reason: 'Missing German README link', text: '' });
+  if (!linksTo(german, ENGLISH_README)) out.push({ file: GERMAN_README, line: 1, reason: 'Missing English README link', text: '' });
+  return out;
+}
+
 export function checkRepo(root) {
   const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
   const out = [];
   for (const f of files) { if (!kindOf(f)) continue; for (const x of checkText(f, readFileSync(path.join(root, f), 'utf8'))) out.push({ file: f, ...x }); }
+  const readTracked = (f) => files.includes(f) ? readFileSync(path.join(root, f), 'utf8') : undefined;
+  out.push(...translationLinkProblems(readTracked(ENGLISH_README), readTracked(GERMAN_README)));
   return out;
 }
 
@@ -113,5 +138,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const found = checkRepo(root);
   for (const x of found) console.log(`${x.file}:${x.line}: ${x.reason}: ${x.text}`);
   if (found.length) { console.log(`ENGLISH CHECK FAILED: ${found.length} German line(s) in public texts`); process.exit(1); }
-  console.log('ENGLISH CHECK PASSED: public texts are English');
+  console.log('ENGLISH CHECK PASSED: public texts are English except the linked German README');
 }

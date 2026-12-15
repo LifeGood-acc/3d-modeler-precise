@@ -78,7 +78,8 @@ try {
   await b.waitFor(`document.querySelector('#banner') && !document.querySelector('#banner').hidden || document.querySelector('td.err[data-err="length"]').textContent !== ''`, 10000, 'error shown')
   const errText = await b.ev(`document.querySelector('td.err[data-err="length"]').textContent`)
   check(/„\)“ fehlt|Ausdruck|Zeichen/.test(errText), 'an unfinished expression is explained in German under its row', errText)
-  check((await b.ev(`document.querySelector('#b-export').disabled`)) === false || true, 'export state follows the error')
+  await b.waitFor(`document.querySelector('#b-export').disabled`, 10000, 'export disabled for invalid expression')
+  check(await b.ev(`document.querySelector('#b-export').disabled`), 'invalid expression cannot export stale geometry')
   await b.key('z', 4)
   await b.waitFor(`document.querySelector('td.err[data-err="length"]').textContent === ''`, 10000, 'error gone')
   check(true, '⌘Z brings the valid state back')
@@ -122,6 +123,26 @@ try {
   // the weight is volume times a density from the material list: an estimate, with its mark; 22,71 cm³ x 1,24 g/cm³ = 28,16 g
   check((await b.ev(`document.getElementById('c-weight').textContent`)) === '≈ 28,2 g' && (await b.ev(`document.querySelector('#c-weight-row .tag.est').textContent`)) === 'Schätzung', 'Prüfen: the weight is shown as an estimate ("≈ 28,2 g" with the mark "Schätzung")')
   check((await state('s.thin.hint')) === false && (await state('s.thin.min')) > 2.4, 'thin wall scan finds no thin wall in the plate')
+  // Render deterministic scan results in a detached panel: no worker, recipe, or document state is changed.
+  const scans = await b.ev(`(async () => {
+    const { renderCheck } = await import('/h/check-ui.js')
+    const { t } = await import('/h/src/strings.js')
+    const s = window.__h.state
+    const cases = [
+      { sampled: 0, min: null, belowCount: 0, hint: false, skipped: true },
+      { sampled: 100, min: 0.8, belowCount: 1, hint: false },
+      { sampled: 100, min: 0.8, belowCount: 3, hint: true }
+    ]
+    return ['de', 'en'].map((lang) => cases.map((thin) => {
+      const pane = document.createElement('div')
+      renderCheck(pane, { state: { ...s, thin, thinRev: s.build.rev }, T: (key, args) => t(lang, key, args), fmt: String, readOnly: () => true })
+      const row = [...pane.querySelectorAll('tr')].find((r) => r.cells[0].textContent === t(lang, 'c_wall'))
+      return { cell: row.cells[1].textContent, cls: row.cells[1].className, note: pane.querySelector('.note-box').textContent }
+    }))
+  })()`)
+  check(scans[0][0].cell === '–' && scans[0][0].cls === '' && /keine gültigen Stichproben/.test(scans[0][0].note) && scans[1][0].cell === '–' && scans[1][0].cls === '' && /no valid samples/.test(scans[1][0].note), 'a skipped scan is unknown, not all-clear in either language', JSON.stringify(scans))
+  check(scans.every((r) => !/[✓⚠]/.test(r[1].cell) && r[1].cls === '') && /Warnschwelle wurde nicht erreicht/.test(scans[0][1].note) && /warning threshold was not reached/.test(scans[1][1].note), 'rare thin samples are reported without changing the warning threshold', JSON.stringify(scans))
+  check(scans.every((r) => r[2].cls === 'warnc' && r[2].cell.includes('⚠')), 'scans above the warning threshold still warn', JSON.stringify(scans))
   if (shots) await b.shot(join(shots, 'editor-1100-check.png'))
 
   // ----- export: five formats, bytes equal to Node -----
