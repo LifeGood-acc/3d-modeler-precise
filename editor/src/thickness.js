@@ -72,6 +72,15 @@ function summarize(found, minWall) {
   return { sampled: found.length, min: found.length ? found[0] : null, p05: found.length ? found[Math.floor(found.length * 0.05)] : null, belowCount: below, belowFraction: found.length ? below / found.length : 0, hint: found.length > 0 && below / found.length > 0.02 }
 }
 
+/** Interpret the thickness estimate without treating an empty scan or isolated thin samples as a pass. */
+export function wallScanVerdict(scan) {
+  if (!scan) return 'pending'
+  if (scan.sampled === 0 || scan.min === null) return 'unknown'
+  if (scan.hint) return 'warning'
+  if (scan.belowCount > 0) return 'some'
+  return 'clear'
+}
+
 /** The grid scan. samples: how many surface points to test (default 2000). */
 export function thicknessScan(positions, indices, { samples = 2000, minWall = 1.2 } = {}) {
   const nt = Math.floor(indices.length / 3)
