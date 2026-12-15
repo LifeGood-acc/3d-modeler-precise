@@ -14,15 +14,18 @@ const P = 'Life' + 'Good'
 const AT = '@'
 const MAIL = '278775939+' + P + '-acc' + AT + 'users.noreply.github.com'
 const OTHER = 'Man' + 'uel'
+const PROFILE = P + '.acc'
+const SERVICE = 'Git' + 'Hub'
+const SERVICE_MAIL = 'noreply' + AT + 'github.com'
 
-function check ({ name = P, mail = MAIL, message = 'Add a file', text = 'hello\n', branch = P + '/feature', merge = false, mergeMessage = null, words = true }) {
+function check ({ name = P, mail = MAIL, committerName = name, committerMail = mail, message = 'Add a file', text = 'hello\n', branch = P + '/feature', merge = false, mergeMessage = null, words = true }) {
   const dir = mkdtempSync(join(tmpdir(), 'privacy-rule-'))
   try {
     mkdirSync(join(dir, 'dev'))
     copyFileSync(join(root, 'dev/privacy-check.sh'), join(dir, 'dev/privacy-check.sh'))
     writeFileSync(join(dir, '.gitignore'), 'dev/privacy-words.local\n')
     if (words) writeFileSync(join(dir, 'dev/privacy-words.local'), [OTHER, P.toLowerCase()].join('\n') + '\n')
-    const env = { ...process.env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: mail, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: mail, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+    const env = { ...process.env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: mail, GIT_COMMITTER_NAME: committerName, GIT_COMMITTER_EMAIL: committerMail, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
     const git = (...a) => execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...a], { cwd: dir, env, stdio: 'pipe' })
     git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'Start')
     git('switch', '-qc', branch); writeFileSync(join(dir, 'a.txt'), text); git('add', '-A'); git('commit', '-qm', message)
@@ -41,6 +44,24 @@ test('another person with the publishing address, or the publishing name with an
   assert.equal(check({ name: OTHER }).code, 1)
   assert.equal(check({ mail: 'someone' + AT + 'users.noreply.github.com' }).code, 1)
   assert.equal(check({ name: 'Someone', mail: 'someone' + AT + 'users.noreply.github.com', branch: 'feature', words: false }).code, 1)
+})
+
+test('the exact public profile name and service committer pass only in the approved pair and role', () => {
+  assert.equal(check({ name: PROFILE, committerName: SERVICE, committerMail: SERVICE_MAIL }).code, 0)
+  assert.equal(check({ name: PROFILE }).code, 0)
+  assert.equal(check({ name: PROFILE, mail: 'other' + AT + 'users.noreply.github.com' }).code, 1)
+  assert.equal(check({ name: PROFILE + ' extra' }).code, 1)
+  assert.equal(check({ name: SERVICE, mail: SERVICE_MAIL }).code, 1, 'the service identity is not an allowed author')
+  assert.equal(check({ committerName: SERVICE, committerMail: 'other' + AT + 'github.com' }).code, 1)
+  assert.equal(check({ committerName: 'Someone', committerMail: SERVICE_MAIL }).code, 1)
+})
+
+test('the publisher identity in a file or commit message is not covered by the metadata exemption', () => {
+  for (const name of [P, PROFILE]) {
+    const identity = name + ' <' + MAIL + '>'
+    assert.equal(check({ text: identity + '\n' }).code, 1)
+    assert.equal(check({ message: identity }).code, 1)
+  }
 })
 
 test('the name stays a private word everywhere else: in a file, a commit message and a branch of another person', () => {

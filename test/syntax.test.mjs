@@ -13,7 +13,7 @@ const parser = `
 const vm = require('node:vm'), fs = require('node:fs')
 const out = {}
 for (const f of process.argv.slice(1)) {
-  let src = fs.readFileSync(f, 'utf8')
+  let src = fs.readFileSync(f === 'stdin-fixture' ? 0 : f, 'utf8')
   if (src.startsWith('#!')) src = '//' + src // a script line is not module syntax
   try { new vm.SourceTextModule(src, { identifier: f }); out[f] = '' } catch (e) { out[f] = String(e.message) }
 }
@@ -29,6 +29,6 @@ test('the walk finds the known files, including editor/src and editor/shared', (
   assert.ok(!files.some((f) => f.includes('/vendor/')))
 })
 test('the parser can fail: a missing bracket is reported (the check is not blind)', () => {
-  const bad = execFileSync(process.execPath, ['--experimental-vm-modules', '--no-warnings', '-e', parser, '/dev/stdin'], { encoding: 'utf8', input: 'export const a = (1 + \n' })
-  assert.notEqual(JSON.parse(bad)['/dev/stdin'], '')
+  const bad = execFileSync(process.execPath, ['--experimental-vm-modules', '--no-warnings', '-e', parser, 'stdin-fixture'], { encoding: 'utf8', input: 'export const a = (1 + \n' })
+  assert.match(JSON.parse(bad)['stdin-fixture'], /.+/)
 })
