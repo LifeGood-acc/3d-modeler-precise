@@ -3,6 +3,7 @@
 import { isNotice } from './src/recipe.js'
 import { h, fill } from './ui.js'
 import { printLimitEdit } from './src/form-logic.js'
+import { wallScanVerdict } from './src/thickness.js'
 
 const MATERIALS = [
   ['PLA', 1.24],
@@ -28,7 +29,10 @@ export function renderCheck(pane, ctx) {
   const oh = state.overhang
   const th = state.thin
   const stale = th && state.thinRev !== state.build.rev // an older scan stays visible, pale, until the new one arrives
-  const wallCell = th ? (th.min === null ? '–' : fmt(th.min, 2) + ' mm ' + (th.hint ? '⚠' : '✓')) + (stale ? ' …' : '') : T('c_wall_wait')
+  const wallVerdict = wallScanVerdict(th)
+  const wallMark = wallVerdict === 'warning' ? ' ⚠' : wallVerdict === 'clear' ? ' ✓' : ''
+  const wallCell = th ? (wallVerdict === 'unknown' ? '–' : fmt(th.min, 2) + ' mm' + wallMark) + (stale ? ' …' : '') : T('c_wall_wait')
+  const wallNote = { unknown: 'wall_no_sample', warning: 'wall_hint', some: 'wall_some', clear: 'wall_ok' }[wallVerdict]
   const row = (k, v, cls = '') => h('tr', {}, h('td', { text: k }), h('td', { class: cls, text: v }))
   // the weight is the volume times a density the person picks (a material list), not a measurement: the mark says so, like the estimate of the STEP viewer
   const weightRow = (k, v, mark, tip) => h('tr', { id: 'c-weight-row' }, h('td', { text: k }), h('td', { title: tip }, h('span', { class: 'tag est', text: mark, title: tip }), ' ', h('span', { id: 'c-weight', text: v })))
@@ -66,12 +70,12 @@ export function renderCheck(pane, ctx) {
         row(T('c_holes'), String(a.holes_genus)),
         row(T('c_tris'), String(a.triangles)),
         row(T('c_engine'), T(state.build.engine === 'precise' ? 'c_engine_precise' : 'c_engine_mesh')),
-        row(T('c_wall'), wallCell, stale ? '' : th && th.hint ? 'warnc' : th ? 'good' : ''),
+        row(T('c_wall'), wallCell, stale ? '' : wallVerdict === 'warning' ? 'warnc' : wallVerdict === 'clear' ? 'good' : ''),
         row(T('c_overhang', { angle: angleLimit }), oh ? `${fmt(oh.area_mm2 / 100, 2)} cm² (${fmt(oh.fraction * 100, 1)} %)` : '–', oh && oh.fraction > 0.01 ? 'warnc' : 'good')
       )
     ),
     a.perPart ? partsBlock(a.perPart, ctx) : null,
-    th && !stale ? h('div', { class: 'note-box' + (th.hint ? ' warn' : ''), text: th.hint ? T('wall_hint', { min: fmt(minWall, 2) }) : T('wall_ok', { min: fmt(minWall, 2) }) }) : null,
+    wallNote && !stale ? h('div', { class: 'note-box' + (wallVerdict === 'warning' ? ' warn' : ''), text: T(wallNote, { min: fmt(minWall, 2) }) }) : null,
     h('div', { class: 'field' }, h('label', { for: 'c-minwall', text: T('wall_limit') }), wallIn),
     h('div', { class: 'field' }, h('label', { for: 'c-material', text: T('material') }), matSel),
     oh ? h('div', { class: 'note-box' + (oh.fraction > 0.01 ? ' warn' : ''), text: oh.fraction > 0.01 ? T('overhang_hint', { area: fmt(oh.area_mm2 / 100, 2), pct: fmt(oh.fraction * 100, 1), angle: angleLimit }) : T('overhang_none', { angle: angleLimit }) }) : null,
