@@ -68,6 +68,23 @@ test('progress messages of the worker reach the page and are no answer', () => {
   assert.equal(c.busy, true, 'still waiting for the answer')
 })
 
+test('messages and errors from an ended worker cannot affect a newer calculation', async () => {
+  const { workers, spawn } = fakeWorld()
+  const shown = []
+  const client = createWorkerClient({ spawn, onProgress: (progress) => shown.push(progress) })
+  const first = client.request({ type: 'build' })
+  client.cancel()
+  await assert.rejects(first, Cancelled)
+  const next = client.request({ type: 'build' })
+  workers[0].onmessage({ data: { type: 'progress' } })
+  workers[0].onmessage({ data: { id: 2, type: 'built' } })
+  workers[0].onerror({ message: 'late worker error' })
+  assert.deepEqual(shown, [])
+  assert.equal(workers[1].terminated, false)
+  workers[1].onmessage({ data: { id: 2, type: 'built' } })
+  assert.equal((await next).type, 'built')
+})
+
 test('the Cancel button and the strings exist in both languages and the page wires them', () => {
   for (const k of ['calc_working', 'calc_step', 'calc_cancel', 'calc_cancel_tip', 'calc_cancelled', 'chip_cancelled']) {
     assert.ok(STRINGS.en[k] && STRINGS.de[k], k)

@@ -26,8 +26,10 @@ export function createWorkerClient({ spawn, hardAbortMs = 250, now = () => perfo
   let closed = false
 
   function start() {
-    worker = spawn()
-    worker.onmessage = (ev) => {
+    const active = spawn()
+    worker = active
+    active.onmessage = (ev) => {
+      if (worker !== active) return
       const d = ev.data
       if (d && d.type === 'progress') return onProgress(d) // loading news of the worker, not an answer
       if (!inflight || d.id !== inflight.id) return
@@ -36,7 +38,8 @@ export function createWorkerClient({ spawn, hardAbortMs = 250, now = () => perfo
       d.type === 'error' ? cur.reject(Object.assign(new Error(d.message), d)) : cur.resolve(d)
       pump()
     }
-    worker.onerror = (e) => {
+    active.onerror = (e) => {
+      if (worker !== active) return
       const cur = inflight
       inflight = null
       const err = Object.assign(new Error('worker failed: ' + String((e && (e.message || e.type)) || 'unknown')), { type: 'error', code: 'worker', fatal: true })
@@ -55,10 +58,15 @@ export function createWorkerClient({ spawn, hardAbortMs = 250, now = () => perfo
     if (closed || inflight || !waiting) return
     const w = waiting
     waiting = null
-    if (!worker) start()
-    const id = ++seq
-    inflight = { id, kind: w.msg.type, resolve: w.resolve, reject: w.reject, startedAt: now() }
-    worker.postMessage({ ...w.msg, id }, w.transfer || [])
+    try {
+      if (!worker) start()
+      const id = ++seq
+      inflight = { id, kind: w.msg.type, resolve: w.resolve, reject: w.reject, startedAt: now() }
+      worker.postMessage({ ...w.msg, id }, w.transfer || [])
+    } catch (e) {
+      inflight = null
+      w.reject(e)
+    }
   }
 
   return {

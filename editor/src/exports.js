@@ -59,6 +59,12 @@ export function exportName(fileName, recipeName, format) {
   return `${stem || 'model'}.${format}`
 }
 
+/** Suggested name for the immutable copy handed to Orca's save dialog. */
+export function snapshotName(fileName, revision) {
+  const dot = fileName.lastIndexOf('.')
+  return `${fileName.slice(0, dot).slice(0, 70)}-snapshot-r${revision}${fileName.slice(dot)}`
+}
+
 // ----- the three kinds of export: a 3D file, a picture of the view, a turntable film -----
 export const EXPORT_KINDS = ['file', 'image', 'film']
 export const IMAGE_FORMAT = { id: 'png', ext: 'png', mime: 'image/png' }

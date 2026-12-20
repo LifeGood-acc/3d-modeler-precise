@@ -1,9 +1,8 @@
 import { h, openDialog } from './ui.js'
 import { edition } from './src/edition.js'
-import { exportFormat, exportName, estimateExport, exportVerdict, EXPORT_FORMATS, EXPORT_KINDS, IMAGE_FORMAT, FILM_FORMAT, IMAGE_SIZES, FILM_SIZES, FILM_SECONDS, exportChoices, mediaName, estimateImage } from './src/exports.js'
+import { exportFormat, exportName, estimateExport, exportVerdict, EXPORT_FORMATS, EXPORT_KINDS, IMAGE_FORMAT, FILM_FORMAT, IMAGE_SIZES, FILM_SIZES, FILM_SECONDS, exportChoices, mediaName, estimateImage, snapshotName } from './src/exports.js'
 
-// The Export dialog: choose what to save (a 3D file, a picture of the view, a turntable film), make the copy, then "Save as…" (two steps, because Orca wants a click
-// for the save dialog). `ctx` is what app.js shares: { state, T, fmt, log, toast, prefs, savePrefs, rev(), clientFor, keepPrecise, engineFor, progressText, setProgressHook, view }.
+// Prepare a copy, then save it on a separate user click as required by Orca.
 
 /** A row of radio buttons (a segmented control) with the arrow keys: items [{ id, text, title?, disabled?, unavailable? }]; returns { el, sync() }. `unavailable` (a sentence): the choice stays
  * visible and reachable, its name carries the sentence, and the dialog makes no copy for it. */
@@ -14,6 +13,7 @@ function radios({ label, id, items, get, set }) {
     if (!k) return
     e.preventDefault()
     const on = [...el.children].filter((b) => !b.disabled)
+    if (!on.length) return
     const to = on[(on.findIndex((b) => b.dataset.v === String(get())) + k + on.length) % on.length]
     to.click()
     to.focus()
@@ -30,7 +30,7 @@ function radios({ label, id, items, get, set }) {
 
 export function openExportDialog(ctx) {
   const { state, T, fmt, log, toast, prefs, savePrefs, view } = ctx
-  if (!state.build || state.buildError || !state.recipe) return toast(T('ex_none'))
+  if (!ctx.canExport()) return toast(T('ex_none'))
   const canImage = !state.noWebgl
   const canFilm = canImage && !!view.canRecord()
   const ch = exportChoices(prefs)
@@ -40,15 +40,19 @@ export function openExportDialog(ctx) {
   const startedRev = ctx.rev()
   let cancelled = false
   let closed = false
+  let stepWorker = null
   const remember = () => {
     Object.assign(prefs, { exportKind: kind, exportFormat: format, imageSize, imageClear, filmSeconds, filmSize })
     savePrefs()
   }
   openDialog({
     title: T('ex_title'),
+    fallbackFocus: () => document.getElementById('gl'),
     onClose: () => {
       closed = true
       cancelled = true // a recording in progress stops when the dialog closes
+      stepWorker?.close()
+      ctx.onInvalidate(null)
       state.exported = null // the finished copy (a film can be tens of MB) is not kept
     },
     build(body, close) {
@@ -56,11 +60,24 @@ export function openExportDialog(ctx) {
       const progress = h('p', { class: 'lead', id: 'ex-progress', 'aria-hidden': 'true', hidden: true }) // the running seconds: not announced (they change every frame)
       const lead = h('p', { class: 'lead', id: 'ex-lead' })
       const note = h('div', { class: 'note-box', id: 'ex-note' })
+      const saveWarning = h('p', { class: 'lead', id: 'ex-save-warning', hidden: true, text: T('ex_snapshot_warning') })
       const makeBtn = h('button', { type: 'button', class: 'primary', id: 'b-ex-make' })
-      const stopBtn = h('button', { type: 'button', id: 'b-ex-stop', hidden: true, text: T('ex_stop'), onclick: () => (cancelled = true) })
+      const stopBtn = h('button', { type: 'button', id: 'b-ex-stop', hidden: true, onclick: () => {
+        cancelled = true
+        stepWorker?.close()
+      } })
+      const closeBtn = h('button', { type: 'button', id: 'b-ex-close', text: T('close'), onclick: close })
+      const sizeLabel = h('td', { id: 'ex-size-label' })
       const nameCell = h('td', { id: 'ex-name' })
       const sizeCell = h('td', { id: 'ex-size' })
-      const unitRows = [h('tr', {}, h('td', { text: T('ex_unit') }), h('td', { text: T('ex_unit_v') })), h('tr', {}, h('td', { text: T('ex_axes') }), h('td', { text: T('ex_axes_v') }))]
+      const unitCell = h('td', { id: 'ex-unit' })
+      const axesCell = h('td', { id: 'ex-axes' })
+      const dimensionsCell = h('td', { id: 'ex-dimensions' })
+      const unitRows = [
+        h('tr', {}, h('td', { text: T('ex_dimensions') }), dimensionsCell),
+        h('tr', {}, h('td', { text: T('ex_unit') }), unitCell),
+        h('tr', {}, h('td', { text: T('ex_axes') }), axesCell)
+      ]
       const sections = { file: [], image: [], film: [] }
       const field = (kindName, label, control) => {
         const wrap = h('div', { class: 'field', dataset: { kind: kindName } }, h('span', { class: 'lbl', text: label }), control.el)
@@ -104,16 +121,42 @@ export function openExportDialog(ctx) {
         return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(hh * k))]
       }
       const current = () => (kind === 'file' ? { name: exportName(state.fileName, state.recipe.name, format), mime: EXPORT_FORMATS.find((f) => f.id === format).mime } : kind === 'image' ? { name: mediaName(state.fileName, state.recipe.name, 'image'), mime: IMAGE_FORMAT.mime } : { name: mediaName(state.fileName, state.recipe.name, 'film'), mime: FILM_FORMAT.mime })
+      const fresh = () => !closed && ctx.rev() === startedRev && ctx.canExport()
+      let pendingSave = null
+      const byteSize = (n) => n < 1000 ? fmt(n, 0) + ' B' : n < 1e6 ? fmt(n / 1000, 1) + ' ' + T('kb') : fmt(n / 1e6, 2) + ' ' + T('mb')
+      const choicesLocked = (locked) => {
+        for (const sg of segs) for (const b of sg.el.children) b.disabled = locked
+        for (const b of kindSeg.el.children) b.disabled ||= (b.dataset.v === 'image' && !canImage) || (b.dataset.v === 'film' && !canFilm)
+      }
+      ctx.onInvalidate(() => {
+        cancelled = true
+        stepWorker?.close()
+        state.exported = null
+        makeBtn.disabled = true
+        stopBtn.hidden = true
+        progress.hidden = true
+        choicesLocked(true)
+        nameCell.textContent = sizeCell.textContent = dimensionsCell.textContent = '–'
+        makeBtn.textContent = T('ex_make')
+        makeBtn.removeAttribute('aria-describedby')
+        info.textContent = pendingSave ? T('ex_save_pending_stale', { name: pendingSave.name }) : T('ex_stale')
+        closeBtn.focus()
+      })
       function upd() {
         for (const k of Object.keys(sections)) for (const w of sections[k]) w.hidden = k !== kind
         for (const r of unitRows) r.hidden = kind !== 'file'
         for (const sg of segs) sg.sync()
         lead.textContent = T('ex_lead_' + kind)
-        note.textContent = T('ex_note_' + kind) + (kind === 'file' && !edition.precise ? ' ' + T('ex_step_lite') : '')
+        note.textContent = T(kind === 'file' && format === 'step' ? (edition.precise ? 'ex_note_step' : 'ex_step_lite') : 'ex_note_' + kind)
+        if (kind === 'file' && (format === 'stl' || format === 'ply')) note.textContent += ' ' + T('ex_loss_' + format)
         nameCell.textContent = current().name
+        sizeLabel.textContent = T('ex_size_est')
         if (kind === 'file') {
           const est = estimateExport(format, state.build.part)
-          sizeCell.textContent = est === null ? '–' : est < 1000 ? fmt(est / 1, 0) + ' B' : est < 1e6 ? fmt(est / 1000, 1) + ' ' + T('kb') : fmt(est / 1e6, 2) + ' ' + T('mb')
+          sizeCell.textContent = est === null ? T('ex_size_after') : byteSize(est)
+          dimensionsCell.textContent = state.build.analysis.size_mm.map((n) => fmt(n, 2)).join(' × ') + ' mm'
+          unitCell.textContent = T(format === 'glb' ? 'ex_unit_glb' : ['step', '3mf'].includes(format) ? 'ex_unit_v' : 'ex_unit_plain')
+          axesCell.textContent = T(format === 'glb' ? 'ex_axes_y' : 'ex_axes_z')
         } else if (kind === 'image') {
           const [w, hh] = pixels(imageSize)
           sizeCell.textContent = `${w} × ${hh} px, ≈ ${fmt(estimateImage(w, hh) / 1e6, 1)} ${T('mb')}`
@@ -124,75 +167,127 @@ export function openExportDialog(ctx) {
         makeBtn.textContent = T(kind === 'file' ? 'ex_make' : kind === 'image' ? 'ex_make_image' : 'ex_make_film')
         makeBtn.disabled = kind === 'file' && format === 'step' && !edition.precise // no precise kernel: nothing to make (the note above says why)
         state.exported = null
+        saveWarning.hidden = true
+        makeBtn.removeAttribute('aria-describedby')
         info.textContent = ''
       }
       /** The bytes of what the person chose; null when a recording was cancelled. */
       async function makeBytes() {
         if (kind === 'file' && format === 'step' && !edition.precise) throw new Error(T('ex_step_lite'))
-        if (kind === 'file') return format === 'step' ? await makeStep(ctx, info) : await exportFormat(format, state.build.partList || { ...state.build.part, name: state.recipe.name || 'Model' })
+        if (kind === 'file' && format === 'step') {
+          stopBtn.textContent = T('ex_step_stop')
+          stopBtn.hidden = false
+          stopBtn.focus()
+          const c = ctx.stepClient((d) => {
+            if (!fresh() || cancelled) return
+            info.textContent = d.phase === 'build' ? T('ex_step_progress', { n: d.done + 1, total: d.total }) :
+              d.phase === 'step' ? T('ex_step_writing') : ctx.progressText(d)
+          })
+          stepWorker = c
+          try {
+            return (await c.request({ type: 'step', recipe: state.recipe })).bytes
+          } finally {
+            c.close()
+            stepWorker = null
+          }
+        }
+        if (kind === 'file') return exportFormat(format, state.build.partList || { ...state.build.part, name: state.recipe.name || 'Model' })
         if (kind === 'image') return (await view.png({ size: imageSize, transparent: imageClear })).bytes
         stopBtn.hidden = false
+        stopBtn.textContent = T('ex_stop')
         progress.hidden = false
         stopBtn.focus() // the focused button is about to be switched off: the keyboard goes to "stop"
         info.textContent = T('ex_rec_start')
         let lastShown = 0
-        for (const sg of segs) for (const b of sg.el.children) b.disabled = true
-        try {
-          return await view.film({ seconds: filmSeconds, size: filmSize, onProgress: (t) => {
-              if (ctx.rev() !== startedRev) cancelled = true // the recipe changed: this film would show the old shape
-              if (performance.now() - lastShown > 250) {
-                lastShown = performance.now()
-                progress.textContent = T('ex_recording', { s: fmt(t, 1), n: filmSeconds })
-              }
-            }, isCancelled: () => cancelled })
-        } finally {
-          stopBtn.hidden = true
-          progress.hidden = true
-          for (const sg of segs) for (const b of sg.el.children) b.disabled = false
-          for (const b of kindSeg.el.children) b.disabled = (b.dataset.v === 'image' && !canImage) || (b.dataset.v === 'film' && !canFilm)
-        }
+        return view.film({ seconds: filmSeconds, size: filmSize, onProgress: (t) => {
+          if (fresh() && performance.now() - lastShown > 250) {
+            lastShown = performance.now()
+            progress.textContent = T('ex_recording', { s: fmt(t, 1), n: filmSeconds })
+          }
+        }, isCancelled: () => cancelled })
       }
       makeBtn.addEventListener('click', async () => {
-        if (state.exported && state.exported.rev === ctx.rev()) return saveCopy(ctx, info, makeBtn)
-        if (ctx.rev() !== startedRev || !state.build) return void ((info.textContent = T('ex_stale')), makeBtn.focus())
+        if (!fresh() || makeBtn.disabled) return
+        if (state.exported) {
+          const copy = state.exported
+          pendingSave = copy
+          info.focus({ preventScroll: true })
+          makeBtn.disabled = true
+          choicesLocked(true)
+          info.textContent = T('ex_saving')
+          try {
+            // Orca owns these bytes once its dialog opens. A recipe edit cannot revoke that call.
+            const data = copy.bytes.buffer.slice(copy.bytes.byteOffset, copy.bytes.byteOffset + copy.bytes.byteLength)
+            const result = await orca.host.call('files.saveAs', { suggestedName: copy.name, mimeType: copy.mime, data })
+            log('saveAs', { format: copy.format, bytes: copy.bytes.length, status: result?.status })
+            if (ctx.rev() !== startedRev) {
+              const status = T(result?.status === 'saved' ? 'ex_saved_stale' : 'ex_cancelled_stale', { name: copy.name })
+              if (closed) toast(status)
+              else info.textContent = status
+            } else if (!closed) {
+              info.textContent = result?.status === 'saved' ?
+                T(copy.kind === 'file' && copy.format !== 'step' && copy.verdict === 'opens' ? 'ex_saved' : 'ex_saved_media', { size: byteSize(copy.bytes.length) }) :
+                T('ex_cancelled')
+            }
+          } catch (e) {
+            const why = String(e?.message || e).slice(0, 120)
+            const status = T(ctx.rev() !== startedRev ? 'ex_save_failed_stale' : 'ex_failed', { name: copy.name, why })
+            if (!closed) info.textContent = status
+            else if (ctx.rev() !== startedRev) toast(status)
+          } finally {
+            pendingSave = null
+            if (fresh()) {
+              makeBtn.disabled = false
+              choicesLocked(false)
+              if (document.activeElement === info) makeBtn.focus({ preventScroll: true })
+            } else if (!closed && [document.body, info].includes(document.activeElement)) {
+              closeBtn.focus({ preventScroll: true })
+            }
+          }
+          return
+        }
         makeBtn.disabled = true
+        choicesLocked(true)
         info.textContent = T('ex_making')
         info.focus({ preventScroll: true }) // the pressed button is switched off: the keyboard (Esc, Tab) stays in the dialog
         cancelled = false
         try {
           const t0 = performance.now()
           const bytes = await makeBytes()
-          if (closed) return // the dialog was closed meanwhile: the copy is dropped, not kept in memory
-          if (!bytes) {
+          if (!fresh()) return
+          if (!bytes || cancelled) {
             info.textContent = T('ex_rec_cancelled')
-            makeBtn.disabled = false
-            makeBtn.focus()
             return
           }
-          if (ctx.rev() !== startedRev) {
-            // the recipe changed (an agent wrote the file) while the copy was being made: it belongs to the old recipe
-            info.textContent = T('ex_stale')
-            makeBtn.disabled = false
-            makeBtn.focus()
-            return
-          }
-          if (exportVerdict(bytes.length, kind, format) === 'too-large') {
-            info.textContent = T('ex_toobig', { size: fmt(bytes.length / 1e6, 1) + ' ' + T('mb') })
-            makeBtn.disabled = false
-            makeBtn.focus()
+          sizeLabel.textContent = T('ex_size')
+          sizeCell.textContent = byteSize(bytes.length)
+          const verdict = exportVerdict(bytes.length, kind, format)
+          if (verdict === 'too-large') {
+            info.textContent = T('ex_toobig', { size: byteSize(bytes.length) })
             return
           }
           const cur = current()
-          state.exported = { bytes, kind, format: kind === 'file' ? format : kind, mime: cur.mime, name: cur.name, rev: startedRev }
+          const name = snapshotName(cur.name, startedRev)
+          state.exported = { bytes, kind, format: kind === 'file' ? format : kind, mime: cur.mime, name, verdict }
+          nameCell.textContent = name
+          saveWarning.hidden = false
+          makeBtn.setAttribute('aria-describedby', saveWarning.id)
           log('export', { kind, format: state.exported.format, bytes: bytes.length, ms: +(performance.now() - t0).toFixed(1) })
           makeBtn.textContent = T('ex_save')
-          makeBtn.disabled = false
-          info.textContent = `${cur.name}: ${bytes.length < 1e6 ? fmt(bytes.length / 1000, 1) + ' ' + T('kb') : fmt(bytes.length / 1e6, 2) + ' ' + T('mb')}`
-          makeBtn.focus()
+          info.textContent = T(verdict === 'no-open' ? 'ex_ready_large' : 'ex_ready', { name, size: byteSize(bytes.length) })
         } catch (e) {
-          info.textContent = T('ex_failed', { why: String((e && e.message) || e).slice(0, 120) })
-          makeBtn.disabled = false
-          makeBtn.focus()
+          if (!fresh()) return
+          info.textContent = cancelled ? T('ex_step_cancelled') :
+            T('ex_prepare_failed', { why: ctx.explainError(e) }) + (e?.code === 'preciselimit_step' ? '' : ' ' + T(e?.step >= 0 ? 'ex_step_fix' : 'ex_retry'))
+        } finally {
+          if (fresh()) {
+            const restore = [info, stopBtn].includes(document.activeElement)
+            choicesLocked(false)
+            stopBtn.hidden = true
+            progress.hidden = true
+            makeBtn.disabled = false
+            if (restore) makeBtn.focus()
+          }
         }
       })
       body.append(
@@ -203,48 +298,15 @@ export function openExportDialog(ctx) {
         fBg,
         fSec,
         fFs,
-        h('table', { class: 'kv' }, h('tbody', {}, h('tr', {}, h('td', { text: T('ex_name') }), nameCell), h('tr', {}, h('td', { text: T('ex_size') }), sizeCell), unitRows)),
+        h('table', { class: 'kv' }, h('tbody', {}, h('tr', {}, h('td', { text: T('ex_name') }), nameCell), h('tr', {}, sizeLabel, sizeCell), unitRows)),
         note,
+        saveWarning,
         info,
         progress,
-        h('div', { class: 'row end' }, h('button', { type: 'button', id: 'b-ex-close', text: T('close'), onclick: close }), stopBtn, makeBtn)
+        h('div', { class: 'row end' }, closeBtn, stopBtn, makeBtn)
       )
       upd()
     }
   })
-}
-/** STEP comes from the precise kernel: build with it first when the shape on screen came from the mesh kernel. */
-async function makeStep(ctx, info) {
-  const { state } = ctx
-  const c = ctx.clientFor('precise')
-  ctx.setProgressHook((d) => (info.textContent = ctx.progressText(d)))
-  try {
-    if (state.build.engine !== 'precise') await c.request({ type: 'build', recipe: state.recipe })
-    const r = await c.request({ type: 'step' })
-    return r.bytes
-  } finally {
-    ctx.setProgressHook(null)
-    state.progress = null
-    ctx.keepPrecise(ctx.engineFor(state.recipe) === 'precise')
-  }
-}
-async function saveCopy(ctx, info, btn) {
-  const { state, T, fmt, log } = ctx
-  const ex = state.exported
-  if (!ex) return
-  const restoreFocus = document.activeElement === btn
-  if (restoreFocus) info.focus({ preventScroll: true })
-  btn.disabled = true
-  try {
-    const data = ex.bytes.buffer.slice(ex.bytes.byteOffset, ex.bytes.byteOffset + ex.bytes.byteLength)
-    const r = await orca.host.call('files.saveAs', { suggestedName: ex.name, mimeType: ex.mime, data })
-    info.textContent = r && r.status === 'saved' ? T(ex.kind === 'file' ? 'ex_saved' : 'ex_saved_media', { size: fmt(ex.bytes.length / 1000, 1) + ' ' + T('kb') }) : T('ex_cancelled')
-    log('saveAs', { format: ex.format, bytes: ex.bytes.length, status: r && r.status })
-  } catch (e) {
-    info.textContent = T('ex_failed', { why: String((e && e.message) || e).slice(0, 120) })
-  } finally {
-    btn.disabled = false
-    if (restoreFocus && document.activeElement === info) btn.focus({ preventScroll: true })
-  }
 }
 

@@ -24,9 +24,10 @@ export function createMeasuring(ctx) {
   const finishChain = h('button', { type: 'button', id: 'b-ms-finish', hidden: true, text: T('meas_finish_chain'), onclick: () => measure.finishChain(false) })
   const done = h('button', { type: 'button', id: 'b-ms-done', text: T('meas_done'), onclick: () => setOn(false) })
   const bar = document.getElementById('measure-bar')
+  const accuracy = () => h('p', { class: 'lead', text: T('meas_approx') })
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', T('meas_group'))
-  bar.append(barModes, finishChain, done, out)
+  bar.append(barModes, finishChain, done, out, accuracy())
   for (const m of MEASURE_MODES) {
     const b = h('button', { type: 'button', role: 'radio', dataset: { v: m }, text: T('meas_mode_' + m), onclick: () => setMode(m) })
     barModes.append(b)
@@ -155,7 +156,7 @@ export function createMeasuring(ctx) {
     show(pane, shown) {
       activeTab = shown
       if (shown) {
-        pane.replaceChildren(panel)
+        pane.replaceChildren(accuracy(), panel)
         built.render()
       }
     }

@@ -22,6 +22,7 @@ import { createWorkerClient } from './src/worker-client.js'
 import { calcStatus } from './src/calc-status.js'
 import { exportName } from './src/exports.js'
 import { openExportDialog as openExport } from './export-dialog.js'
+import { holeGuide, pairedHole } from './src/hole-reference.js'
 import { renderCheck as renderCheckTab } from './check-ui.js'
 import { openKeysDialog as openKeys, openAboutDialog as openAbout } from './info-dialogs.js'
 import { askConfirm } from './shared/confirm-dialog.js'
@@ -92,12 +93,14 @@ const state = {
   kernelReady: { mesh: false, precise: false },
   progress: null, // loading news of the precise kernel: { phase, loaded, total }
   thin: null,
+  wall: null,
   selected: -1,
   selectedName: '', // its name (a rebuild looks the part up again by name)
   selectedPart: -1, // the part chosen in the view or in the Check tab (several parts only)
-  exported: null // { bytes, format, name, rev }
+  exported: null,
 }
 let rev = 0 // rises with every change of the recipe
+let onExportInvalidated = null
 const history = createHistory()
 let doc = null // the Orca document session (editor), null in the panel
 let flash = '' // a notice shown in the banner (outside change)
@@ -133,13 +136,11 @@ function clientFor(engine) {
         if (d.phase !== 'download' || d.loaded === d.total) log('kernel-' + engine, { phase: d.phase, loaded: d.loaded, total: d.total, at: Math.round(performance.now()) })
         renderChips()
         renderCalc()
-        progressHook && progressHook(d)
       }
     })
   }
   return engines[engine]
 }
-let progressHook = null
 const engineFor = (recipe) => {
   try {
     return planRecipe(recipe).engine
@@ -198,6 +199,7 @@ if (!state.noWebgl) {
     confirm: (o) => askConfirm({ ...o, danger: false }),
     fmt,
     onChange: () => {
+      updateHoleGuide()
       renderChips()
       if (cardMode) renderPane(false, 'measure') // the Measure card comes with the mode and goes when the list is empty
     },
@@ -213,7 +215,8 @@ const unit = (entry) => (entry && typeof entry === 'object' && typeof entry.unit
 /** Take new recipe text. Returns true when it was a valid recipe (and became the state). */
 function setText(text, { group = null, source = 'edit', record = true } = {}) {
   if (source === 'edit' && readOnly()) return false
-  if (source === 'edit' && text === state.text && !state.parseError) return true // the same text again (input, then change): nothing to do
+  if (source === 'edit' && text === state.text && !state.parseError) return true
+  invalidateOperations()
   state.text = text
   let recipe = null
   try {
@@ -231,8 +234,6 @@ function setText(text, { group = null, source = 'edit', record = true } = {}) {
   if (record) history.push(text, group)
   if (source === 'edit' && doc) doc.change(text)
   if (!doc && source !== 'load') store.set(PANEL_KEY, text)
-  rev++
-  state.exported = null
   scheduleBuild()
   render()
   return true
@@ -332,21 +333,77 @@ async function runBuild() {
   }
 }
 let thinTimer = 0
-function scheduleThin(my) {
+let wallWorker = null
+function invalidateOperations() {
+  rev++
+  clearTimeout(buildTimer)
+  state.busy = false
+  state.progress = null
   clearTimeout(thinTimer)
-  thinTimer = setTimeout(async () => {
-    if (my !== rev || !state.build) return
-    try {
-      const minWall = (state.recipe.print && state.recipe.print.minWall) ?? 1.2
-      const r = await clientFor(state.build.engine || 'mesh').request({ type: 'thin', minWall })
-      if (my !== rev) return
-      state.thin = r.scan
-      state.thinRev = my
-      render('check')
-    } catch {
-      // superseded by a newer build, or the worker ended: the next build asks again
+  wallWorker?.close()
+  wallWorker = null
+  state.wall = null
+  state.exported = null
+  onExportInvalidated?.()
+}
+
+function scheduleThin(my) {
+  if (state.wall?.rev === my) return
+  state.wall = { rev: my, phase: 'running' }
+  renderWall()
+  thinTimer = setTimeout(startWall, 250)
+}
+
+async function startWall() {
+  if (!state.build || state.build.rev !== rev || wallWorker) return
+  clearTimeout(thinTimer)
+  const my = rev
+  const c = createWorkerClient({
+    spawn: () => new Worker('./worker-wall.js', { type: 'module' }),
+    onProgress: ({ done, total }) => {
+      if (wallWorker !== c || my !== rev) return
+      Object.assign(state.wall, { done, total })
+      const progress = $('c-wall-progress')
+      if (progress) {
+        progress.max = total
+        progress.value = done
+      }
     }
-  }, 250)
+  })
+  wallWorker = c
+  state.wall = { rev: my, phase: 'running' }
+  renderWall()
+  try {
+    const minWall = state.recipe.print?.minWall ?? 1.2
+    const { positions, indices } = state.build.part
+    const { scan } = await c.request({ type: 'thin', part: { positions, indices }, minWall })
+    if (wallWorker !== c || my !== rev) return
+    state.thin = scan
+    state.thinRev = my
+    state.wall = { rev: my, phase: 'done' }
+  } catch {
+    if (wallWorker !== c || my !== rev) return
+    state.wall = { rev: my, phase: 'failed' }
+  } finally {
+    c.close()
+    if (wallWorker === c) {
+      wallWorker = null
+      renderWall()
+    }
+  }
+}
+
+function wallAction() {
+  if (state.wall?.phase !== 'running') return void startWall()
+  clearTimeout(thinTimer)
+  wallWorker?.close()
+  wallWorker = null
+  state.wall = { rev, phase: 'cancelled' }
+  renderWall()
+}
+
+function renderWall() {
+  render('check')
 }
 
 // ---------- rendering ----------
@@ -357,7 +414,7 @@ function render(only) {
   $('b-undo').disabled = readOnly() || !history.canUndo
   $('b-redo').disabled = readOnly() || !history.canRedo
   $('b-new').disabled = readOnly()
-  $('b-export').disabled = !state.build || !!state.buildError || !r || state.build.rev !== rev
+  $('b-export').disabled = !canExport()
   renderChips()
   renderStatus() // also without a recipe: the version stands in the empty view too
   renderBanner()
@@ -385,7 +442,7 @@ function renderChips() {
     add(a.size_mm.map((v) => fmt(v, 2)).join(' × ') + ' mm')
     add(fmt(a.volume_mm3 / 1000, 2) + ' cm³')
     if (state.build.engine === 'precise') add(T('chip_precise'), '', T('chip_precise_tip'))
-    if (state.thin && state.thin.hint) add(T('chip_thin'), 'warn')
+    if (state.thinRev === rev && state.thin?.hint) add(T('chip_thin'), 'warn')
     if (state.overhang && state.overhang.fraction > 0.01) add(T('chip_overhang'), 'warn', T('chip_overhang_tip'))
     if (state.busy) add(T('chip_busy'))
   }
@@ -551,7 +608,45 @@ function renderPane(force = false, only = null) {
   // a pane that was rebuilt must not drop the keyboard focus (typing in the wall limit, moving along the feature list)
   if (mark && !mark.host.contains(document.activeElement)) restoreFocus(mark, mark.host)
   state.typingId = null
+  updateHoleGuide()
 }
+
+let shownHole
+function updateHoleGuide() {
+  const active = document.activeElement
+  const references = state.build?.holeReferences
+  let reference
+  let selected = -1
+  if (!state.noWebgl && references && canExport() && !measuring?.isOn() && !active?.closest('.dialog')) {
+    const param = active?.dataset.name
+    selected = param
+      ? state.recipe.features.findIndex((feature, i) => references[i] && namesUsedBy(feature, [param]).length)
+      : cardMode || state.tab === 'features' ? state.selected : -1
+    reference = references[selected]
+  }
+  if (reference === shownHole) return
+  shownHole = reference
+  const status = $('hole-reference')
+  status.hidden = !reference
+  if (!reference) {
+    status.textContent = ''
+    view.setHoleGuide(null)
+    return
+  }
+  const partner = pairedHole(references, selected)
+  const { lines, edge, distance, gap } = holeGuide(reference, partner?.ref)
+  view.setHoleGuide(lines)
+  const mm = (v) => fmt(v, 2)
+  const texts = [T('hole_reference', { d: mm(reference.diameter) })]
+  if (reference.rimDiameter !== reference.diameter) texts.push(T('hole_rim', { d: mm(reference.rimDiameter) }))
+  if (edge) texts.push(T('hole_bounds', { x: mm(edge[0]), y: mm(edge[1]) }))
+  if (partner) texts.push(state.recipe.features[partner.index]?.name || T('hole_partner', { n: partner.index + 1 }))
+  if (distance !== undefined) texts.push(T('hole_distance', { d: mm(distance) }))
+  if (gap !== undefined) texts.push(T('hole_gap', { d: mm(gap) }))
+  status.textContent = texts.join(' · ')
+}
+document.addEventListener('focusin', () => queueMicrotask(updateHoleGuide))
+document.addEventListener('focusout', () => queueMicrotask(updateHoleGuide))
 
 // ----- parameters -----
 function paramStatus(name, entry, resolved) {
@@ -668,6 +763,8 @@ const checkCtx = {
   readOnly: () => readOnly(),
   selectPart: (k) => selectPart(k, { toggle: true }),
   fitPart: (k) => view.framePart(k),
+  wallCurrent: () => state.build?.rev === rev,
+  wallAction,
   commit: (recipe, group) => commitRecipe(recipe, group)
 }
 const featureCtx = {
@@ -918,7 +1015,7 @@ async function useTemplate(id, key, values = null) {
 async function closeRecipe() {
   const ok = await askConfirm({ title: T('close_title'), text: T('close_text'), confirmLabel: T('close_ok'), cancelLabel: T('cancel') })
   if (!ok) return
-  rev++
+  invalidateOperations()
   state.recipe = null
   state.text = ''
   state.parseError = null
@@ -934,8 +1031,11 @@ async function closeRecipe() {
   showStart()
   render()
 }
+function canExport() {
+  return state.build?.rev === rev && !!state.recipe && !state.parseError && !state.buildError
+}
 const openExportDialog = () => {
-  if (!state.build || state.buildError || !state.recipe) return toast(T('ex_none'))
+  if (!canExport()) return toast(T('ex_none'))
   openExport(exportCtx)
 }
 const exportCtx = {
@@ -949,11 +1049,11 @@ const exportCtx = {
   prefs,
   savePrefs,
   rev: () => rev,
-  clientFor,
-  keepPrecise,
-  engineFor,
+  canExport,
+  stepClient: (onProgress) => createWorkerClient({ spawn: () => spawnWorker('precise'), onProgress }),
   progressText,
-  setProgressHook: (f) => (progressHook = f),
+  onInvalidate: (f) => (onExportInvalidated = f),
+  explainError: (e) => linePrefix(e) + explain(lang, e),
   get view() {
     return view
   }

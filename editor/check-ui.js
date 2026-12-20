@@ -28,10 +28,12 @@ export function renderCheck(pane, ctx) {
   const angleLimit = (r.print && r.print.overhang) || 45
   const oh = state.overhang
   const th = state.thin
-  const stale = th && state.thinRev !== state.build.rev // an older scan stays visible, pale, until the new one arrives
+  const wallCurrent = ctx.wallCurrent ? ctx.wallCurrent() : true
+  const stale = th && (!wallCurrent || state.thinRev !== state.build.rev)
+  const phase = wallCurrent ? state.wall?.phase : undefined
   const wallVerdict = wallScanVerdict(th)
   const wallMark = wallVerdict === 'warning' ? ' ⚠' : wallVerdict === 'clear' ? ' ✓' : ''
-  const wallCell = th ? (wallVerdict === 'unknown' ? '–' : fmt(th.min, 2) + ' mm' + wallMark) + (stale ? ' …' : '') : T('c_wall_wait')
+  const wallCell = th ? (wallVerdict === 'unknown' ? '–' : fmt(th.min, 2) + ' mm' + wallMark) + (stale ? ' · ' + T('wall_previous') : '') : '–'
   const wallNote = { unknown: 'wall_no_sample', warning: 'wall_hint', some: 'wall_some', clear: 'wall_ok' }[wallVerdict]
   const row = (k, v, cls = '') => h('tr', {}, h('td', { text: k }), h('td', { class: cls, text: v }))
   // the weight is the volume times a density the person picks (a material list), not a measurement: the mark says so, like the estimate of the STEP viewer
@@ -75,6 +77,11 @@ export function renderCheck(pane, ctx) {
       )
     ),
     a.perPart ? partsBlock(a.perPart, ctx) : null,
+    ctx.wallAction ? h('div', { class: 'row' },
+      h('button', { type: 'button', id: 'c-wall-action', disabled: !wallCurrent, text: T(phase === 'running' ? 'wall_cancel' : phase === 'done' ? 'wall_repeat' : 'wall_start'), onclick: ctx.wallAction }),
+      h('span', { id: 'c-wall-status', role: 'status', text: phase === 'running' ? T('c_wall_wait') : phase ? T('wall_' + phase) : '' }),
+      phase === 'running' ? h('progress', { id: 'c-wall-progress', 'aria-label': T('c_wall_wait'), max: state.wall.total, value: state.wall.done }) : null
+    ) : null,
     wallNote && !stale ? h('div', { class: 'note-box' + (wallVerdict === 'warning' ? ' warn' : ''), text: T(wallNote, { min: fmt(minWall, 2) }) }) : null,
     h('div', { class: 'field' }, h('label', { for: 'c-minwall', text: T('wall_limit') }), wallIn),
     h('div', { class: 'field' }, h('label', { for: 'c-material', text: T('material') }), matSel),

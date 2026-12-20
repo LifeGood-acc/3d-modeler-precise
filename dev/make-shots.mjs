@@ -64,12 +64,28 @@ try {
   await b.click('#tab-check')
   await shot('check-dark.png')
 
-  await load(tpl('flange'))
+  await load(tpl('plate'), { w: 1440, h: 900, scale: 1 })
+  await b.ev(`(() => {
+    const recipe = JSON.parse(window.__docText)
+    recipe.params.length.value = 120
+    recipe.engine = 'precise'
+    window.__outside(JSON.stringify(recipe))
+  })()`)
+  await b.waitFor('window.__h.state.build?.engine === "precise"', 60000, '120 mm plate in Precise')
+  await b.click('.fr[data-i="1"]')
+  const [x, y] = await b.ev(`(() => {
+    const r = document.getElementById('gl').getBoundingClientRect()
+    return [r.left + r.width / 2, r.top + r.height / 2]
+  })()`)
+  await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'right', buttons: 2, clickCount: 1 })
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: y - 230, button: 'right', buttons: 2 })
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y: y - 230, button: 'right', buttons: 0, clickCount: 1 })
   await b.click('#b-export')
-  await b.waitFor("document.querySelector('#ex-format [data-f=\"3mf\"]')", 5000, 'export dialog')
-  await b.click('#ex-format [data-f="3mf"]')
+  await b.waitFor("document.querySelector('#ex-format [data-f=\"step\"]')", 5000, 'export dialog')
+  await b.click('#ex-format [data-f="step"]')
   await b.click('#b-ex-make')
-  await b.waitFor(`document.getElementById('b-ex-make').textContent.includes('Save as')`, 20000, 'prepared copy')
+  await b.waitFor(`document.getElementById('b-ex-make').textContent.includes('Save file')`, 60000, 'prepared copy')
+  await b.waitFor('document.getElementById("banner").hidden', 10000, 'recipe-change notice dismissed')
   await shot('export-light.png')
 
   await load(example('bracket-two-slots'))

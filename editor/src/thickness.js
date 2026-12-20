@@ -82,7 +82,7 @@ export function wallScanVerdict(scan) {
 }
 
 /** The grid scan. samples: how many surface points to test (default 2000). */
-export function thicknessScan(positions, indices, { samples = 2000, minWall = 1.2 } = {}) {
+export function thicknessScan(positions, indices, { samples = 2000, minWall = 1.2, onProgress } = {}) {
   const nt = Math.floor(indices.length / 3)
   if (nt === 0) return { sampled: 0, min: null, p05: null, belowCount: 0, belowFraction: 0, hint: false }
   const P = positions
@@ -116,7 +116,10 @@ export function thicknessScan(positions, indices, { samples = 2000, minWall = 1.
   const seen = new Int32Array(nt).fill(-1) // mailbox: a triangle in several cells is tested once per ray
   const found = []
   let rayId = 0
-  for (const s of sampleTriangles(P, I, samples)) {
+  const chosen = sampleTriangles(P, I, samples)
+  let done = 0
+  for (const s of chosen) {
+    if (++done % 128 === 1) onProgress?.(done - 1, chosen.length)
     const r = rayOf(P, I, s)
     if (!r) continue
     rayId++

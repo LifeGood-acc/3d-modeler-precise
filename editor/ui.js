@@ -117,7 +117,7 @@ export const dialogIsOpen = () => dialogOpen !== null
  * A modal dialog: the page behind is `inert`, Escape and a click on the dark edge close it, Tab stays inside. `build(body, close)` fills the
  * body; returns { close }. Focus goes back to the element that had it.
  */
-export function openDialog({ title, build, onClose = () => {} }) {
+export function openDialog({ title, build, onClose = () => {}, fallbackFocus = () => null }) {
   if (dialogOpen) dialogOpen.close()
   const previous = document.activeElement
   const behind = [...document.body.children].filter((n) => n.nodeType === 1 && !n.inert)
@@ -134,10 +134,12 @@ export function openDialog({ title, build, onClose = () => {} }) {
     scrim.remove()
     behind.forEach((n) => (n.inert = false))
     dialogOpen = null
-    if (previous && previous.focus && document.contains(previous)) previous.focus({ preventScroll: true })
+    if (previous && previous.focus && document.contains(previous) && !previous.disabled) previous.focus({ preventScroll: true })
+    else fallbackFocus()?.focus({ preventScroll: true })
     onClose()
   }
   const focusables = () => [...box.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')]
+    .filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0)
   function onKey(e) {
     if (e.key === 'Escape') {
       e.preventDefault()

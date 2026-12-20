@@ -45,7 +45,7 @@ const save = async (kind, shotName) => {
   if (kind === 'file') await browser.click('#ex-format [data-v="glb"]')
   if (shotName) await shot(shotName)
   await browser.click('#b-ex-make')
-  await browser.waitFor('document.getElementById("b-ex-make").textContent === "Save as…"', 20000, 'export generated')
+  await browser.waitFor('document.getElementById("b-ex-make").textContent === "Save file…"', 20000, 'export generated')
   await browser.ev('window.__saved = null')
   await browser.click('#b-ex-make')
   await browser.waitFor('window.__saved && !document.getElementById("b-ex-make").disabled', 5000, 'export saved')

@@ -22,7 +22,7 @@ const url = `/h/index.html?file=${encodeURIComponent(plate)}&lang=de`
 const choose = (group, v) => b.ev(`document.querySelector('#${group} [data-v="${v}"]').click()`)
 const make = async () => {
   await b.ev(`document.getElementById('b-ex-make').click()`)
-  await b.waitFor(`document.getElementById('b-ex-make').textContent === 'Speichern unter…'`, 60000, 'copy made')
+  await b.waitFor(`document.getElementById('b-ex-make').textContent === 'Datei speichern …'`, 60000, 'copy made')
 }
 const save = async () => {
   await b.ev(`window.__saved = null; document.getElementById('b-ex-make').click()`)
@@ -100,7 +100,7 @@ try {
   check(/Aufnahme … [\d,]+ von 4 s/.test(await b.ev(`document.getElementById('ex-progress').textContent`)) && (await b.ev(`document.getElementById('ex-progress').getAttribute('aria-hidden')`)) === 'true' && (await b.ev(`document.getElementById('ex-result').textContent`)) === 'Die Aufnahme läuft.', 'the running seconds are shown but not announced (aria-hidden); the live line says once that recording runs', await b.ev(`document.getElementById('ex-progress').textContent`))
   const bc = await b.ev('window.__h.view.info().bounds.center.join()')
   const angle = await b.ev(`(() => { const g = window.__h.view.info(); return g.camera })()`)
-  await b.waitFor(`document.getElementById('b-ex-make').textContent === 'Speichern unter…'`, 30000, 'film made')
+  await b.waitFor(`document.getElementById('b-ex-make').textContent === 'Datei speichern …'`, 30000, 'film made')
   const secs = (Date.now() - t0) / 1000
   check(secs > 3.5 && secs < 12, `the recording took about its 4 s (${secs.toFixed(1)} s)`)
   r = await save()
@@ -136,7 +136,7 @@ try {
   await choose('ex-kind', 'image')
   await b.ev(`document.getElementById('b-ex-make').focus(); document.getElementById('b-ex-make').click()`)
   check(await b.ev(`document.activeElement.closest('.dialog') !== null`), 'while a picture is made the focus is inside the dialog (Esc still works)')
-  await b.waitFor(`document.getElementById('b-ex-make').textContent === 'Speichern unter…'`, 20000, 'picture made')
+  await b.waitFor(`document.getElementById('b-ex-make').textContent === 'Datei speichern …'`, 20000, 'picture made')
   await b.key('Escape')
   await sleep(100)
   check((await b.ev('window.__h.state.exported')) === null, 'closing the dialog drops the finished copy')

@@ -3,6 +3,7 @@
 import { RecipeError, SEG, planRecipe } from './recipe.js'
 import { thicknessScan } from './thickness.js'
 import { mergeMeshes, combineAnalyses, partName, uniqueNames } from './parts.js'
+import { holeReference } from './hole-reference.js'
 
 const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }
 
@@ -138,6 +139,7 @@ function execute(M, plan, live) {
     return r.translate(p.t)
   }
 
+  const holeReferences = {}
   const runSteps = (steps) => {
     let body = null
     for (const st of steps) {
@@ -147,7 +149,10 @@ function execute(M, plan, live) {
         const reach = bb ? Math.hypot(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]) + 2 : 10
         const tilted = st.rot.some(Boolean) // a rotated hole: the tool sits at the origin, is rotated, then moved to its spot
         let items
-        if (st.shape.kind === 'hole') items = st.placements.map((p) => (tilted ? place(holeTool(st.shape, topZ, reach, 0), st.rot, p) : holeTool(st.shape, topZ, reach).translate(p.t)))
+        if (st.shape.kind === 'hole') {
+          holeReferences[st.index] = holeReference(st, bb)
+          items = st.placements.map((p) => (tilted ? place(holeTool(st.shape, topZ, reach, 0), st.rot, p) : holeTool(st.shape, topZ, reach).translate(p.t)))
+        }
         else {
           const base = solid(st.shape)
           items = st.placements.map((p) => place(base, st.rot, p))
@@ -172,7 +177,7 @@ function execute(M, plan, live) {
     return body
   }
   const bodies = plan.parts.map((p) => ({ name: p.name, manifold: runSteps(p.steps) }))
-  return { manifold: bodies[0].manifold, bodies, plan, params: plan.params, dispose: () => untrack(M, live), liveCount: () => live.length, objects: () => [...live] }
+  return { manifold: bodies[0].manifold, bodies, plan, holeReferences, params: plan.params, dispose: () => untrack(M, live), liveCount: () => live.length, objects: () => [...live] }
 }
 
 /** Numbers for 3D printing and for the readout. Pure reading of a finished manifold; the slow wall scan is separate (see thickness.js). */
@@ -209,8 +214,8 @@ export function resultOf(M, built, recipeName = '') {
 }
 
 /** The wall hint for a mesh part (separate from analyze: the scan is the slow part and runs after the shape is shown). */
-export function wallScan(part, minWall) {
-  return { minWall, ...thicknessScan(part.positions, part.indices, { minWall }) }
+export function wallScan(part, minWall, onProgress) {
+  return { minWall, ...thicknessScan(part.positions, part.indices, { minWall, onProgress }) }
 }
 
 /** The mesh as an export "part" (see shared/export.js): positions + indices, Z up. */

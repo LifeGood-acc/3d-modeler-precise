@@ -205,13 +205,16 @@ export function planRecipe(recipe, overrides = {}) {
 }
 
 // The precise kernel (OpenCascade) calculates at most MAX_INSTANCES_PRECISE repeated tools; fails with a message that names the way out. The command line calls it too when `--engine precise` forces the kernel.
-export function checkPreciseLimit(steps, needsPrecise) {
+export function checkPreciseLimit(steps, needsPrecise, exportingStep = false) {
   let total = 0
   for (const st of steps) {
     if (st.placements.length > 1) total += st.placements.length // a single placement is no pattern: only repeated tools slow the kernel down
     if (total <= MAX_INSTANCES_PRECISE) continue
-    const hint = needsPrecise ? 'fewer instances, or leave out the fillet, chamfer or shell (only the precise kernel can make them)' : 'fewer instances, or set "engine": "mesh" (the mesh kernel calculates up to ' + MAX_INSTANCES + ')'
-    throw new RecipeError(`feature ${st.index + 1}: the precise kernel calculates at most ${MAX_INSTANCES_PRECISE} instances (this recipe has ${total} so far; more than that takes minutes and several GB of memory): ${hint}`, { step: st.index, path: `features[${st.index}]`, code: needsPrecise ? 'preciselimit_mod' : 'preciselimit', args: { n: st.index + 1, max: MAX_INSTANCES_PRECISE, total, mesh: MAX_INSTANCES } })
+    const hint = exportingStep ? 'reduce the number of repeated tools before preparing STEP again' :
+      needsPrecise ? 'fewer instances, or leave out the fillet, chamfer or shell (only the precise kernel can make them)' :
+      'fewer instances, or set "engine": "mesh" (the mesh kernel calculates up to ' + MAX_INSTANCES + ')'
+    const code = exportingStep ? 'preciselimit_step' : needsPrecise ? 'preciselimit_mod' : 'preciselimit'
+    throw new RecipeError(`feature ${st.index + 1}: the precise kernel calculates at most ${MAX_INSTANCES_PRECISE} instances (this recipe has ${total} so far; more than that takes minutes and several GB of memory): ${hint}`, { step: st.index, path: `features[${st.index}]`, code, args: { n: st.index + 1, max: MAX_INSTANCES_PRECISE, total, mesh: MAX_INSTANCES } })
   }
 }
 

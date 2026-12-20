@@ -53,6 +53,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
   let overlay = null // the measuring tool: its labels are painted into a picture, and it is hidden in a film
   let grid = null
   let dimLines = null
+  let holeLines = null
   let labels = []
   let raf = 0
   let size = [1, 1]
@@ -139,7 +140,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       o.geometry && o.geometry.dispose()
       o.material && o.material.dispose()
     }
-    grid = dimLines = null
+    grid = dimLines = holeLines = null
     labels.forEach((l) => l.remove())
     labels = []
   }
@@ -222,6 +223,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       grid.material.color.setHex(p.grid)
     }
     if (dimLines) dimLines.material.color.setHex(p.dim)
+    if (holeLines) holeLines.material.color.setHex(p.dim)
   }
 
   return {
@@ -359,6 +361,22 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       const r = canvas.getBoundingClientRect()
       return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height]
     },
+    setHoleGuide(lines) {
+      if (holeLines) {
+        helpers.remove(holeLines)
+        holeLines.geometry.dispose()
+        holeLines.material.dispose()
+        holeLines = null
+      }
+      if (lines?.length) {
+        const geometry = new THREE.BufferGeometry()
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3))
+        holeLines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: palette().dim, depthTest: false }))
+        holeLines.renderOrder = 6
+        helpers.add(holeLines)
+      }
+      request()
+    },
     /** Zoom about the target: factor > 1 comes closer. */
     zoom(factor) {
       if (!state.bounds || !(factor > 0)) return
@@ -381,6 +399,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
     async png({ size = 0, transparent = false } = {}) {
       const prevBg = scene.background
       if (dimLines) dimLines.visible = false
+      if (holeLines) holeLines.visible = false
       if (selMesh) selMesh.visible = false // the chosen part is a means of working, not part of the picture
       if (!transparent) scene.background = new THREE.Color(palette().bg)
       try {
@@ -388,6 +407,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       } finally {
         scene.background = prevBg
         if (dimLines) dimLines.visible = state.showDims
+        if (holeLines) holeLines.visible = true
         if (selMesh) selMesh.visible = true
         request()
       }
@@ -409,6 +429,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
         })
       }
       if (dimLines) dimLines.visible = false
+      if (holeLines) holeLines.visible = false
       if (selMesh) selMesh.visible = false
       if (overlay) overlay.setHidden(true) // markers would turn with the model, their labels would stand still
       scene.background = new THREE.Color(palette().bg) // a video has no transparency
@@ -417,6 +438,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       } finally {
         scene.background = prevBg
         if (dimLines) dimLines.visible = state.showDims
+        if (holeLines) holeLines.visible = true
         if (overlay) overlay.setHidden(false)
         if (selMesh) selMesh.visible = true
         request()

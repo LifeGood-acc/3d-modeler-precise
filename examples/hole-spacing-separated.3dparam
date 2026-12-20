@@ -1,0 +1,15 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Hole spacing",
+  "params": {
+    "diameter": { "value": 20, "label": { "en": "Hole diameter", "de": "Lochdurchmesser" }, "min": 1, "max": 40 },
+    "spacing": { "value": 60, "label": { "en": "Center spacing", "de": "Mitte–Mitte-Abstand" }, "min": 20, "max": 90 }
+  },
+  "features": [
+    { "type": "box", "name": "Plate", "size": [120, 50, 6] },
+    { "type": "hole", "name": "A", "d": "diameter", "depth": "through", "at": ["-spacing/2", 0, 0] },
+    { "type": "hole", "name": "B", "d": "diameter", "depth": "through", "at": ["spacing/2", 0, 0] }
+  ]
+}

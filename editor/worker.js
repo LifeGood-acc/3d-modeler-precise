@@ -36,7 +36,7 @@ function build(recipeObject) {
     const t1 = performance.now()
     const r = resultOf(M, b, recipe.name || '')
     const t2 = performance.now()
-    return { plan, analysis: r.analysis, part: r.part, partList: r.partList, buildMs: t1 - t0, analyzeMs: t2 - t1, meshMs: 0, liveObjects: b.liveCount() }
+    return { plan, holeReferences: b.holeReferences, analysis: r.analysis, part: r.part, partList: r.partList, buildMs: t1 - t0, analyzeMs: t2 - t1, meshMs: 0, liveObjects: b.liveCount() }
   } finally {
     b.dispose()
   }

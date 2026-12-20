@@ -6,6 +6,7 @@
 // twice is cloned first, and every shape this file creates is collected and freed by dispose() (the library's own temporaries are freed by its
 // FinalizationRegistry).
 import { RecipeError, SEG, planRecipe } from './recipe.js'
+import { holeReference } from './hole-reference.js'
 import { analyzeMesh } from '../shared/mesh-tools.js'
 import { mergeMeshes, combineAnalyses, partName, uniqueNames } from './parts.js'
 
@@ -293,6 +294,7 @@ function execute(R, oc, plan, keep, onStep = null) {
 
   // ----- run the steps, part by part -----
   let done = 0
+  const holeReferences = {}
   const runSteps = (steps) => {
     let body = null
     let known = null // the bounding box of the body after its last solid step
@@ -326,6 +328,7 @@ function execute(R, oc, plan, keep, onStep = null) {
           const tilted = st.rot.some(Boolean)
           let items
           if (st.shape.kind === 'hole') {
+            holeReferences[st.index] = holeReference(st, { min: lo, max: hi })
             const topZ = body ? hi[2] : 0
             items = st.placements.map((p) => (tilted ? moved(holeTool(st.shape, topZ, reach, 0), st.rot, p) : moved(holeTool(st.shape, topZ, reach), [0, 0, 0], { t: p.t, rz: 0 })))
           } else {
@@ -360,7 +363,7 @@ function execute(R, oc, plan, keep, onStep = null) {
     const r = runSteps(p.steps)
     return { name: p.name, shape: r.body, bounds: r.known }
   })
-  return { shape: bodies[0].shape, bodies, keep }
+  return { shape: bodies[0].shape, bodies, keep, holeReferences }
 }
 
 /** Weld vertices that coincide within `eps` (OpenCascade meshes every face on its own; shared edges carry equal points up to rounding). */

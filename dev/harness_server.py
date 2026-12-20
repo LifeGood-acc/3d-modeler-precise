@@ -1,7 +1,10 @@
 """Test harness: runs the editor in a plain browser, without Orca (Orca asks for approval before it runs a plugin).
 
   python3 dev/harness_server.py [port]
+  python3 dev/harness_server.py [port] --synthetic
   open  http://127.0.0.1:8765/h/index.html?file=/abs/path/recipe.3dparam&lang=de
+  for synthetic mode: http://127.0.0.1:8765/h/index.html?lang=de
+  for separate holes: http://127.0.0.1:8765/h/index.html?lang=de&fixture=two-holes
 
 `file` is read-only (served by this script) and must end in .3dparam; without it the page runs as the PANEL (no document). `orca.document.session`
 is a stand-in with an in-memory text: window.__docText (what Orca would hold), window.__changes (every change the editor sent), window.__outside(text)
@@ -11,9 +14,11 @@ is a stand-in with an in-memory text: window.__docText (what Orca would hold), w
 import http.server, json, os, sys, urllib.parse
 
 ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), '..', 'editor'))
+SYNTHETIC = '--synthetic' in sys.argv[1:]
 SHIM = """<script>
 (() => {
   const q = new URLSearchParams(location.search)
+  const fixture = window.__syntheticRecipe
   if (q.get('theme') === 'dark') {
     document.documentElement.classList.add('dark')
     const st = document.documentElement.style
@@ -42,12 +47,49 @@ SHIM = """<script>
     if (name !== 'dark') for (const k of ['background', 'foreground', 'card', 'muted-foreground', 'border', 'accent']) st.removeProperty('--orca-' + k)
     themeHandlers.forEach((f) => f({ colorScheme: name }))
   }
+  function simulateSave(name, size) {
+    const de = (q.get('lang') || '').startsWith('de')
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog')
+      dialog.id = 'simulated-save'
+      dialog.className = 'dialog'
+      dialog.setAttribute('aria-labelledby', 'simulated-save-title')
+      const title = document.createElement('h3')
+      title.id = 'simulated-save-title'
+      title.textContent = de ? 'Speichern simulieren' : 'Simulate saving'
+      const detail = document.createElement('p')
+      detail.textContent = name + ' · ' + new Intl.NumberFormat(de ? 'de-DE' : 'en-US').format(size) + ' B'
+      const form = document.createElement('form')
+      form.method = 'dialog'
+      form.className = 'row end'
+      for (const [value, label] of [['cancelled', de ? 'Abbrechen' : 'Cancel'], ['saved', de ? 'Datei speichern …' : 'Save file…']]) {
+        const button = document.createElement('button')
+        button.value = value
+        button.textContent = label
+        form.append(button)
+      }
+      dialog.append(title, detail, form)
+      document.body.append(dialog)
+      dialog.addEventListener('close', () => {
+        dialog.remove()
+        resolve(dialog.returnValue === 'saved')
+      }, { once: true })
+      dialog.showModal()
+    })
+  }
   const base = { locale: q.get('lang') || 'en', on(ev, f) { if (ev === 'theme') themeHandlers.push(f); return { dispose() {} } },
-    host: { async call(m, p) { if (m !== 'files.saveAs') throw new Error('not_permitted ' + m); window.__saved = { m, bytes: p.data.byteLength, name: p.suggestedName, mime: p.mimeType }; window.__savedData = p.data; if (q.get('savecancel')) return { status: 'cancelled' }; return { status: 'saved' } } } }
-  if (q.get('file') || q.get('doctext') !== null) {
+    host: { async call(m, p) {
+      if (m !== 'files.saveAs') throw new Error('not_permitted ' + m)
+      if (fixture && !await simulateSave(p.suggestedName, p.data.byteLength)) return { status: 'cancelled' }
+      window.__saved = { m, bytes: p.data.byteLength, name: p.suggestedName, mime: p.mimeType }
+      window.__savedData = p.data
+      return { status: q.get('savecancel') ? 'cancelled' : 'saved' }
+    } } }
+  if (fixture || q.get('file') || q.get('doctext') !== null) {
     let text = null
     let replaceHandler = null
-    const ready = q.get('file') ? fetch('/file?p=' + encodeURIComponent(q.get('file'))).then((r) => r.text()) : Promise.resolve(q.get('doctext'))
+    const ready = fixture ? Promise.resolve(JSON.stringify(fixture, null, 2)) :
+      q.get('file') ? fetch('/file?p=' + encodeURIComponent(q.get('file'))).then((r) => r.text()) : Promise.resolve(q.get('doctext'))
     base.document = {
       async session(opts) {
         text = await ready
@@ -74,7 +116,8 @@ class H(http.server.BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
-        if u.path == '/file':
+        query = urllib.parse.parse_qs(u.query)
+        if u.path == '/file' and not SYNTHETIC:
             p = os.path.realpath(urllib.parse.parse_qs(u.query).get('p', [''])[0])
             if not p.lower().endswith('.3dparam') or not os.path.isfile(p):
                 return self.send(404, b'no', 'text/plain')
@@ -87,10 +130,19 @@ class H(http.server.BaseHTTPRequestHandler):
             data = open(p, 'rb').read()
             ctype = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.3dparam': 'application/json', '.gz': 'application/gzip'}.get(os.path.splitext(p)[1], 'application/octet-stream')
             if rel == 'index.html':
-                data = data.replace(b'<link rel="stylesheet"', SHIM.encode() + b'<link rel="stylesheet"', 1)
-            return self.send(200, data, ctype, csp=rel == 'index.html' and urllib.parse.parse_qs(u.query).get('csp', ['1'])[0] != '0')
+                shim = SHIM
+                if SYNTHETIC:
+                    separate_holes = query.get('fixture') == ['two-holes']
+                    fixture_path = os.path.join(ROOT, '..', 'examples', 'hole-spacing-separated.3dparam') if separate_holes else os.path.join(ROOT, 'templates', 'plate.3dparam')
+                    with open(fixture_path, encoding='utf-8') as f:
+                        fixture = json.load(f)
+                    if not separate_holes:
+                        fixture['params']['length']['value'] = 100
+                    shim = '<script>window.__syntheticRecipe=' + json.dumps(fixture).replace('<', '\\u003c') + '</script>' + shim
+                data = data.replace(b'<link rel="stylesheet"', shim.encode() + b'<link rel="stylesheet"', 1)
+            return self.send(200, data, ctype, csp=rel == 'index.html' and (SYNTHETIC or query.get('csp', ['1'])[0] != '0'))
         self.send(404, b'no', 'text/plain')
 
 if __name__ == '__main__':
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    port = next((int(arg) for arg in sys.argv[1:] if arg != '--synthetic'), 8765)
     http.server.ThreadingHTTPServer(('127.0.0.1', port), H).serve_forever()

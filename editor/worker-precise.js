@@ -7,7 +7,7 @@
 // { type: 'progress', phase: 'download' | 'start', loaded, total } while the module loads.
 import opencascade from './vendor/occt/replicad_single.js'
 import * as R from './vendor/replicad/replicad.js'
-import { checkRecipe, planRecipe } from './src/recipe.js'
+import { checkRecipe, checkPreciseLimit, planRecipe } from './src/recipe.js'
 import { buildPlanOcc, resultOfOcc, stepBytes } from './src/kernel-occt.js'
 import { createHandler } from './src/worker-handler.js'
 import { instantiateKernel, kernelStart, loadKernelParts } from './src/kernel-parts.js'
@@ -53,23 +53,34 @@ function release() {
   lastBuild = null
 }
 
-function build(recipeObject) {
+function build(recipeObject, exportingStep = false) {
   const t0 = performance.now()
   const recipe = checkRecipe(recipeObject)
   const plan = planRecipe(recipe)
+  if (exportingStep && plan.engine !== 'precise') checkPreciseLimit(plan.steps, plan.needsPrecise, true)
   const b = buildPlanOcc(R, oc, plan, (d) => self.postMessage({ type: 'progress', phase: 'build', ...d }))
   const t1 = performance.now()
   try {
     const m = resultOfOcc(R, b, recipe.name || '')
     lastBuild = b
-    return { plan, analysis: m.analysis, part: m.part, partList: m.partList, buildMs: t1 - t0, analyzeMs: 0, meshMs: performance.now() - t1, liveObjects: 0 }
+    return { plan, holeReferences: b.holeReferences, analysis: m.analysis, part: m.part, partList: m.partList, buildMs: t1 - t0, analyzeMs: 0, meshMs: performance.now() - t1, liveObjects: 0 }
   } catch (e) {
     b.dispose()
     throw e
   }
 }
 
-const handle = createHandler({ engine: 'precise', load, build, release, step: () => (lastBuild ? stepBytes(lastBuild, R) : Promise.reject(new Error('nothing to export yet'))) })
+async function step(recipe) {
+  if (recipe !== undefined) {
+    release()
+    build(recipe, true)
+    self.postMessage({ type: 'progress', phase: 'step' })
+  }
+  if (!lastBuild) throw new Error('nothing to export yet')
+  return stepBytes(lastBuild, R)
+}
+
+const handle = createHandler({ engine: 'precise', load, build, release, step })
 self.onmessage = async (ev) => {
   const { reply, transfer } = await handle(ev.data)
   self.postMessage(reply, transfer || [])

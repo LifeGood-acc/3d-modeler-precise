@@ -38,8 +38,8 @@
     },
     {
       "path": "docs/images/export-light.png",
-      "alt": "The export dialog shows a prepared flange mesh, its filename and size, and the Save as button.",
-      "caption": "Prepare a 3MF copy of the flange and save it through Orca.",
+      "alt": "The Precise export dialog has STEP selected and shows the prepared plate copy, its file size, millimeters, Z up, and the Save file button.",
+      "caption": "Prepare a STEP copy of the perforated plate from its editable recipe.",
       "theme": "light"
     },
     {
