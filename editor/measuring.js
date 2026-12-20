@@ -231,7 +231,7 @@ export function createMeasuring(ctx) {
       showRimTarget({ ...pick, pointerId: e.pointerId, x: e.clientX, y: e.clientY })
     } else clearRimTarget()
   })
-  for (const event of ['pointerleave', 'pointercancel', 'wheel']) {
+  for (const event of ['pointerleave', 'pointercancel', 'lostpointercapture', 'wheel']) {
     host.canvas.addEventListener(event, clearRimTarget)
   }
   const samePointerPosition = (pick, e) => pick && pick.pointerId === e.pointerId && pick.x === e.clientX && pick.y === e.clientY
@@ -266,6 +266,8 @@ export function createMeasuring(ctx) {
     isMeasuring: () => on,
     pickAt: host.pickAt
   })
+  // Both click handlers run synchronously before this. A rejected release still ends the press.
+  host.canvas.addEventListener('pointerup', clearRimTarget)
 
   // the tab: the viewers' list, built once and put into the pane when the tab is chosen
   const panel = h('div', { id: 'measure-panel' })

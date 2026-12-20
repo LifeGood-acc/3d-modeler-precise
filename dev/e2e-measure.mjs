@@ -35,7 +35,7 @@ const circlePoint = (x, radius, angle, z) => {
   return [x + radius * Math.cos(a), radius * Math.sin(a), z]
 }
 const rimTargetShown = () => b.ev(`document.getElementById('measure-rim-target')?.hidden === false`)
-const pickCirclePoint = async (point, input = 'hover') => {
+const pickCirclePoint = async (point, input = 'hover', hold = 0) => {
   const [x, y] = await proj(...point)
   if (input === 'hover') {
     await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 })
@@ -47,6 +47,7 @@ const pickCirclePoint = async (point, input = 'hover') => {
     await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   } else {
     await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 })
+    if (hold) await sleep(hold)
     await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 })
   }
   await sleep(120)
@@ -350,6 +351,29 @@ try {
             `(${lang}, ${engine}) ${name}: ${description} reports the measured diameter and the correct rim status`, JSON.stringify({ result, previews }))
           return result.id
         }
+        const measureAfterLongPress = async (label, expectedMarker) => {
+          const point = circlePoint(x, 10.1, 0, top)
+          const hitMarker = await b.ev(`(() => {
+            const { view, measuring } = window.__h
+            const { canvas, camera } = view.host()
+            const box = canvas.getBoundingClientRect()
+            const [px, py] = view.project(${point.join(',')})
+            return !!measuring.measure.pickMarker(camera, px - box.left, py - box.top)
+          })()`)
+          const preview = await pickCirclePoint(point, 'hover', 650)
+          const afterLong = await b.ev(`({ target: !document.getElementById('measure-rim-target').hidden,
+            draft: window.__h.measuring.measure.draft()?.count ?? 0 })`)
+          const shortPreview = await pickCirclePoint(point, 'mouse')
+          const afterShort = await b.ev(`window.__h.measuring.measure.draft()?.count ?? 0`)
+          const second = await pickCirclePoint(circlePoint(x, 10.1, 120, top))
+          const third = await pickCirclePoint(circlePoint(x, 10.1, 240, top))
+          const result = await circleResult()
+          count++
+          check(hitMarker === expectedMarker && preview && !afterLong.target && afterLong.draft === 0 && !shortPreview && afterShort === 1 &&
+            second && third && result.count === count && result.recipe === null && Number.isFinite(result.value),
+            `(${lang}, ${engine}) ${name}: ${label} long press discards the preview before a short click without movement`,
+            JSON.stringify({ hitMarker, preview, afterLong, shortPreview, afterShort, second, third, result }))
+        }
         await measureCircle('circle next to the rim with selection off', x, 10.1, null)
         await measureCircle('concentric free circle at 10.4 mm', x, 10.4, null)
         await measureCircle('concentric free circle at 10.8 mm', x, 10.8, null)
@@ -359,8 +383,12 @@ try {
         // Clear all markers to exercise the ordinary canvas path before testing clicks on existing markers.
         await b.ev(`window.__h.measuring.measure.clearAll()`)
         count = 0
+        await measureAfterLongPress('canvas', false)
+        await b.ev(`window.__h.measuring.measure.clearAll()`)
+        count = 0
         await measureCircle('mouse press and release without a prior preview', x, 10.1, null, 'mouse')
         const confirmed = await measureCircle('three picks snapped to the real rim', x, 10.1, recipeRim)
+        await measureAfterLongPress('existing measurement marker', true)
         await measureCircle('mouse press and release on existing markers without Mousemove', x, 10.1, null, 'mouse')
         await measureCircle('touch press and release without a prior preview', x, 10.1, null, 'touch')
         const freeAfterPreview = await measureCircle('another free circle after the confirmed measurement', x, 10.8, null)
