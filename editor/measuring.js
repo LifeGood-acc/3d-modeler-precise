@@ -24,6 +24,8 @@ export function createMeasuring(ctx) {
   let emptyHint
   let rimMode = false
   let hoverRim = null
+  let visiblePick = null
+  let pressedPick = null
   let circlePicks = []
   let rimProofs = new WeakMap()
   const targetsByPart = new Map()
@@ -38,7 +40,7 @@ export function createMeasuring(ctx) {
   const rimButton = h('button', { type: 'button', id: 'b-ms-rim', text: T('meas_pick_rim'), onclick: () => {
     rimMode = !rimMode
     circlePicks = []
-    showRimTarget(null)
+    clearRimTarget()
     measure.cancelDraft()
   } })
   const rimHint = h('p', { class: 'lead', text: T('meas_pick_rim_hint') })
@@ -100,6 +102,7 @@ export function createMeasuring(ctx) {
     return { build, point, screen, target: pick.target }
   }
   function showRimTarget(pick) {
+    visiblePick = pick
     const rim = pick?.target.rim ?? null
     if (rim !== hoverRim) {
       view.setHoleGuide(rim, { depthTest: true })
@@ -111,12 +114,20 @@ export function createMeasuring(ctx) {
     rimMarker.style.left = `${pick.screen[0] - box.left}px`
     rimMarker.style.top = `${pick.screen[1] - box.top}px`
   }
+  function clearRimTarget() {
+    pressedPick = null
+    showRimTarget(null)
+  }
   function addPick(hit) {
+    // Both pointer paths consume the same preview captured before the press.
+    const preview = pressedPick
+    clearRimTarget()
     if (!rimMode || mode !== 'circle' || measure.armed()) return measure.add(hit)
     const count = measure.draft()?.count ?? 0
     const selected = measure.store.selected()
-    const pick = findRimTarget(hit)
-    showRimTarget(pick)
+    const current = preview && findRimTarget(hit)
+    const pick = current && current.build === preview.build && current.target === preview.target &&
+      current.point.distanceToSquared(preview.point) <= 1e-10 ? current : null
     circlePicks = circlePicks.slice(0, count)
     if (circlePicks.length === count) circlePicks.push(pick)
     measure.add(pick ? { ...hit, point: pick.point } : hit)
@@ -150,6 +161,8 @@ export function createMeasuring(ctx) {
     partCentre: () => host.camera.position.clone(), // the "parts" way of measuring is not offered here
     partsDistance: () => Promise.resolve(null)
   })
+  measure.store.on(clearRimTarget)
+  host.controls.addEventListener('change', clearRimTarget)
 
   /** A chain with two or more points is kept when measuring ends or the kind changes; anything else unfinished is dropped. */
   function endDraft() {
@@ -203,18 +216,33 @@ export function createMeasuring(ctx) {
   function resetRimSelection() {
     rimMode = false
     circlePicks = []
-    showRimTarget(null)
+    clearRimTarget()
   }
 
   // a click (not a drag) on the model: a point of the measurement, or the choice of a part
   let down = null
   host.canvas.addEventListener('pointermove', (e) => {
-    if (!on || !rimMode) return
-    showRimTarget(e.buttons || measure.armed() ? null : findRimTarget(host.pickAt(e.clientX, e.clientY)))
+    if (!on || !rimMode || e.buttons || !e.isPrimary || e.pointerType === 'touch' || measure.armed()) {
+      clearRimTarget()
+      return
+    }
+    const pick = findRimTarget(host.pickAt(e.clientX, e.clientY))
+    if (pick && document.elementFromPoint(...pick.screen) === host.canvas) {
+      showRimTarget({ ...pick, pointerId: e.pointerId, x: e.clientX, y: e.clientY })
+    } else clearRimTarget()
   })
   for (const event of ['pointerleave', 'pointercancel', 'wheel']) {
-    host.canvas.addEventListener(event, () => showRimTarget(null))
+    host.canvas.addEventListener(event, clearRimTarget)
   }
+  const samePointerPosition = (pick, e) => pick && pick.pointerId === e.pointerId && pick.x === e.clientX && pick.y === e.clientY
+  // Capture before the shared handler can take over a click on a measurement marker.
+  host.canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && !rimMarker.hidden && samePointerPosition(visiblePick, e)) pressedPick = visiblePick
+    else clearRimTarget()
+  }, true)
+  host.canvas.addEventListener('pointerup', (e) => {
+    if (!samePointerPosition(pressedPick, e)) clearRimTarget()
+  }, true)
   host.canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, t: performance.now() }
   })
@@ -283,10 +311,11 @@ export function createMeasuring(ctx) {
       rimProofs = new WeakMap()
       circlePicks = []
       targetsByPart.clear()
-      showRimTarget(null)
+      clearRimTarget()
     },
     /** Esc: leave the unfinished measurement, else leave measuring. True when something was done. */
     escape() {
+      clearRimTarget()
       if (measure.armed && measure.armed()) {
         measure.disarm()
         return true

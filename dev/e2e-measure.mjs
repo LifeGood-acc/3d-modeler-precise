@@ -34,6 +34,24 @@ const circlePoint = (x, radius, angle, z) => {
   const a = angle * Math.PI / 180
   return [x + radius * Math.cos(a), radius * Math.sin(a), z]
 }
+const rimTargetShown = () => b.ev(`document.getElementById('measure-rim-target')?.hidden === false`)
+const pickCirclePoint = async (point, input = 'hover') => {
+  const [x, y] = await proj(...point)
+  if (input === 'hover') {
+    await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 })
+    await sleep(50)
+  }
+  const preview = await rimTargetShown()
+  if (input === 'touch') {
+    await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 })
+    await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 })
+  }
+  await sleep(120)
+  return preview
+}
 const circleResult = () => b.ev(`(() => {
   const { measure } = window.__h.measuring
   const current = measure.store.get(measure.store.selected())
@@ -291,8 +309,7 @@ try {
           const before = (await list()).length
           const targets = []
           for (const [cx, angle] of [[leftRim[0], 0], [leftRim[0], 120], [rightRim[0], 240]]) {
-            await clickWorld(...circlePoint(cx, 10.1, angle, fixture.features[0].size[2]))
-            targets.push((await circleResult()).target)
+            targets.push(await pickCirclePoint(circlePoint(cx, 10.1, angle, fixture.features[0].size[2])))
           }
           const mixed = await circleResult()
           check(targets.every(Boolean) && mixed.count === before + 1 && mixed.recipe === null,
@@ -319,46 +336,53 @@ try {
         const initialAction = await rimAction()
         check(initialAction.text === pickRim && initialAction.pressed === 'false', `(${lang}, ${engine}) ${name}: rim selection is a localized opt-in`, JSON.stringify(initialAction))
         let count = (await list()).length
-        const measureCircle = async (description, cx, radius, expected) => {
+        const measureCircle = async (description, cx, radius, expected, input = 'hover') => {
+          const previews = []
           for (const step of [0, 120, 240]) {
-            await clickWorld(...circlePoint(cx, radius, step, top))
+            previews.push(await pickCirclePoint(circlePoint(cx, radius, step, top), input))
             if (step === 0) check(await b.ev(`!document.getElementById('measure-recipe-rim')`),
               `(${lang}, ${engine}) ${name}: new ${description} draft clears the previous recipe label`)
           }
           const result = await circleResult()
           const diameter = expected ? 20 : 2 * radius
           check(result.count === ++count && Math.abs(result.value - diameter) < 0.35 && result.summary === result.approximate &&
-            result.recipe === expected && result.target === !!expected,
-            `(${lang}, ${engine}) ${name}: ${description} reports the measured diameter and the correct rim status`, JSON.stringify(result))
+            result.recipe === expected && previews.every((shown) => shown === !!expected) && !result.target,
+            `(${lang}, ${engine}) ${name}: ${description} reports the measured diameter and the correct rim status`, JSON.stringify({ result, previews }))
           return result.id
         }
         await measureCircle('circle next to the rim with selection off', x, 10.1, null)
-        const free = await measureCircle('concentric free circle at 10.4 mm', x, 10.4, null)
+        await measureCircle('concentric free circle at 10.4 mm', x, 10.4, null)
         await measureCircle('concentric free circle at 10.8 mm', x, 10.8, null)
         await b.ev(`document.getElementById('b-ms-rim').focus()`)
         await b.key('Enter')
         check((await rimAction()).pressed === 'true', `(${lang}, ${engine}) ${name}: Enter enables rim selection`)
+        // Clear all markers to exercise the ordinary canvas path before testing clicks on existing markers.
+        await b.ev(`window.__h.measuring.measure.clearAll()`)
+        count = 0
+        await measureCircle('mouse press and release without a prior preview', x, 10.1, null, 'mouse')
         const confirmed = await measureCircle('three picks snapped to the real rim', x, 10.1, recipeRim)
+        await measureCircle('mouse press and release on existing markers without Mousemove', x, 10.1, null, 'mouse')
+        await measureCircle('touch press and release without a prior preview', x, 10.1, null, 'touch')
+        const freeAfterPreview = await measureCircle('another free circle after the confirmed measurement', x, 10.8, null)
         await measureCircle('concentric 10.4 mm circle outside the snap tolerance', x, 10.4, null)
         await measureCircle('concentric 10.8 mm circle outside the snap tolerance', x, 10.8, null)
         await measureCircle('circle around the filled position', filledX, 10.1, null)
         await measureCircle('real rim repeated via existing markers', x, 10.1, recipeRim)
         await b.click('#tab-measure')
-        await b.click(`.mrow[data-id="${free}"] .mmain`)
+        await b.click(`.mrow[data-id="${freeAfterPreview}"] .mmain`)
         check((await circleResult()).recipe === null, `(${lang}, ${engine}) ${name}: selecting a free measurement clears the recipe diameter`)
         await b.click(`.mrow[data-id="${confirmed}"] .mmain`)
         check((await circleResult()).recipe === recipeRim, `(${lang}, ${engine}) ${name}: a confirmed measurement restores its own recipe diameter`)
         await b.click('#tab-features')
 
-        await clickWorld(...circlePoint(x, 10.1, 0, top))
-        const afterFirst = await b.ev(`({ rev: window.__h.rev, draft: window.__h.measuring.measure.draft()?.count,
-          target: !document.getElementById('measure-rim-target').hidden })`)
+        const firstPreview = await pickCirclePoint(circlePoint(x, 10.1, 0, top))
+        const afterFirst = await b.ev(`({ rev: window.__h.rev, draft: window.__h.measuring.measure.draft()?.count })`)
         const revised = { ...fixture, engine, name: 'Same geometry, new recipe revision' }
         await b.ev(`window.__outside(${JSON.stringify(JSON.stringify(revised))})`)
         await b.waitFor(`window.__h.state.build?.rev === window.__h.rev && window.__h.rev > ${afterFirst.rev}`, 60000, 'geometry for the revised recipe')
-        check(afterFirst.draft === 1 && afterFirst.target && !(await circleResult()).target && (await circleResult()).recipe === null,
+        check(afterFirst.draft === 1 && firstPreview && !(await rimTargetShown()) && (await circleResult()).recipe === null,
           `(${lang}, ${engine}) ${name}: a recipe revision invalidates the first rim pick and its marker`)
-        for (const angle of [120, 240]) await clickWorld(...circlePoint(x, 10.1, angle, top))
+        for (const angle of [120, 240]) await pickCirclePoint(circlePoint(x, 10.1, angle, top))
         const revisedResult = await circleResult()
         check(revisedResult.count === ++count && Number.isFinite(revisedResult.value) && revisedResult.recipe === null,
           `(${lang}, ${engine}) ${name}: clicks across revisions produce no nominal diameter`, JSON.stringify(revisedResult))
@@ -373,9 +397,8 @@ try {
           const { view, state } = window.__h
           return state.build.partKeys[view.partAt(...view.project(${firstPoint.join(',')}))]
         })()`)
-        await clickWorld(...firstPoint)
-        const targetOnCover = (await circleResult()).target
-        for (const angle of [120, 240]) await clickWorld(...circlePoint(x, 10.1, angle, top))
+        const targetOnCover = await pickCirclePoint(firstPoint)
+        for (const angle of [120, 240]) await pickCirclePoint(circlePoint(x, 10.1, angle, top))
         const coverResult = await circleResult()
         check(coveringPart === 'Cover' && !targetOnCover && coverResult.count === beforeCover + 1 && coverResult.recipe === null,
           `(${lang}, ${engine}) ${name}: a foreign part blocks a rim pick without blocking free measurement`, JSON.stringify(coverResult))
