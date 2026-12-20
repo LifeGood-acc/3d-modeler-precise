@@ -11,6 +11,11 @@ The precise edition is a separate plugin (`3d-modeler-precise`) made from the sm
 - Show wall scan progress, cancel and repeat scans, and distinguish earlier revisions, missing samples and isolated thin samples from a thin-wall warning.
 - Add a German README and workflow diagram, refresh the STEP screenshot, and add GitHub Actions checks for Node 20 and 24, the vendored build and published files and history.
 
+**Earlier release notes** · [0.16.1](docs/releases/0.16.1.md) · [0.16.0](docs/releases/0.16.0.md) · [0.15.3](docs/releases/0.15.3.md) · [0.15.2](docs/releases/0.15.2.md) · [0.15.1](docs/releases/0.15.1.md) · [0.15.0](docs/releases/0.15.0.md)
+
+<details>
+<summary>Detailed history of earlier releases</summary>
+
 ## 0.16.1
 
 [Release notes](docs/releases/0.16.1.md).
@@ -73,3 +78,5 @@ First release of the precise edition. [Release notes](docs/releases/0.15.0.md).
 - **Starter template:** "3D Modeler Precise: Rounded box".
 - **Licenses:** the plugin's own code is MIT; the OpenCascade files are LGPL-2.1-only with the Open CASCADE exception 1.0 (`LICENSES.md`, `THIRD_PARTY_NOTICES.md`, `licenses/`). The corresponding source archive is meant to be attached to the release (`licenses/source/SOURCE-OFFER.md`).
 - Permissions unchanged: `sandboxed-ui`, no capabilities, no network, no `eval`.
+
+</details>
