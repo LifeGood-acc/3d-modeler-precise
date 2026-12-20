@@ -73,7 +73,7 @@ test('the notice names what changed', () => {
   const items = diffRecipes(before, after, 'en')
   assert.deepEqual(items.map((i) => i.kind), ['param', 'param', 'added', 'steps'])
   const text = describeItems(items, (k, a) => t('en', k, a), 3)
-  assert.equal(text, 'Length 80 → 100; Hole distance from the edge 8 → width/4; extra added; and 1 more')
+  assert.equal(text, 'Length 80 → 100; Hole center from edge 8 → width/4; extra added; and 1 more')
   assert.equal(describeItems([], t.bind(null, 'en')), '')
   assert.deepEqual(diffRecipes(before, before), [])
 })

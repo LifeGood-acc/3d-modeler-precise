@@ -19,8 +19,8 @@ const check = (ok, what, extra = '') => {
 }
 const b = await launch({ width: 1100, height: 720 })
 const tpl = (n) => resolve(here, '..', 'editor', 'templates', n + '.3dparam')
-const open = async (n) => {
-  await b.open(`/h/index.html?file=${encodeURIComponent(tpl(n))}&lang=de`)
+const open = async (n, lang = 'de') => {
+  await b.open(`/h/index.html?file=${encodeURIComponent(tpl(n))}&lang=${lang}`)
   await b.waitFor('window.__h && window.__h.state.build', 30000, 'first build')
 }
 const proj = (x, y, z) => b.ev(`window.__h.view.project(${x}, ${y}, ${z})`)
@@ -31,7 +31,27 @@ const clickWorld = async (x, y, z) => {
 }
 const list = () => b.ev(`window.__h.measuring.measure.store.list().map((m) => ({ kind: m.kind, c: window.__h.measuring.measure.compute(m) }))`)
 try {
-  await open('plate')
+  for (const [lang, label, start, stop] of [
+    ['en', 'Hole center from edge', 'Start measuring', 'Stop measuring'],
+    ['de', 'Lochmitte vom Rand', 'Messen starten', 'Messen beenden']
+  ]) {
+    await open('plate', lang)
+    await b.click('#tab-params')
+    const edge = await b.ev(`({
+      row: document.querySelector('input[data-name="edge"]').closest('tr').querySelector('.l').textContent,
+      selected: window.__h.state.selected
+    })`)
+    check(edge.selected === -1 && edge.row.startsWith(label), `(${lang}) the parameter labels the hole center before feature selection`, JSON.stringify(edge))
+    await b.click('#tab-measure')
+    const action = () => b.ev(`document.getElementById('b-ms-start').textContent`)
+    check(await action() === start, `(${lang}) empty measurement list offers Start when measuring is off`)
+    await b.click('#b-ms-start')
+    check(await action() === stop && await b.ev('window.__h.measuring.isOn()'), `(${lang}) the same action offers Stop while measuring`)
+    await b.click('#b-ms-start')
+    check(await action() === start && await b.ev(`!window.__h.measuring.isOn() && document.activeElement.id === 'b-measure'`),
+      `(${lang}) stopping from the list restores Start and returns focus to the toolbar`)
+  }
+  await b.click('#tab-params')
   await b.ev(`window.__h.view.frame('top')`)
   await sleep(200)
   const bounds = await b.ev('window.__h.view.info().bounds')

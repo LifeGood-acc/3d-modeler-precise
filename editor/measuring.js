@@ -18,6 +18,8 @@ export function createMeasuring(ctx) {
   let mode = 'distance'
   let tab = null
   let lastSig = null
+  let emptyAction
+  let emptyHint
   const out = h('div', { id: 'measure-out', role: 'status' })
   out.hidden = true
   const barModes = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': T('meas_bar'), id: 'measure-modes' })
@@ -87,11 +89,13 @@ export function createMeasuring(ctx) {
     finishChain.hidden = !(on && mode === 'chain' && d && d.kind === 'chain' && d.count >= 2)
     const btn = document.getElementById('b-measure')
     if (btn) btn.setAttribute('aria-pressed', String(on))
+    if (emptyAction) emptyAction.textContent = on ? T('meas_stop') : t('mp_start')
+    if (emptyHint) emptyHint.textContent = on ? T('meas_empty_active') : t('mp_empty')
   }
   function setOn(next) {
     if (next === on) return
     if (!next) endDraft()
-    if (!next && bar.contains(document.activeElement)) document.getElementById('b-measure').focus() // the bar is about to be hidden: the keyboard goes back to its button
+    if (!next && (bar.contains(document.activeElement) || document.activeElement === emptyAction)) document.getElementById('b-measure').focus()
     on = next
     sync()
     measure.cancelDraft()
@@ -148,7 +152,13 @@ export function createMeasuring(ctx) {
       return false
     }
   }
-  const built = buildMeasureTab({ t, panel, measure, locale: lang, copy: copyText, flash: (text) => ctx.toast(text), startMeasuring: () => setOn(true), confirm: ctx.confirm })
+  const built = buildMeasureTab({
+    t, panel, measure, locale: lang, copy: copyText, flash: (text) => ctx.toast(text),
+    startMeasuring: (forPointEdit) => setOn(forPointEdit === true || !on),
+    confirm: ctx.confirm
+  })
+  emptyAction = panel.querySelector('#b-ms-start')
+  emptyHint = panel.querySelector('#measure-empty p')
   tab = {
     panel,
     render: () => built.render(),

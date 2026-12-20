@@ -58,7 +58,9 @@ function build(recipeObject, exportingStep = false) {
   const recipe = checkRecipe(recipeObject)
   const plan = planRecipe(recipe)
   if (exportingStep && plan.engine !== 'precise') checkPreciseLimit(plan.steps, plan.needsPrecise, true)
-  const b = buildPlanOcc(R, oc, plan, (d) => self.postMessage({ type: 'progress', phase: 'build', ...d }))
+  const b = buildPlanOcc(R, oc, plan, ({ done, total, name, type: featureType, index }) => {
+    self.postMessage({ type: 'progress', phase: 'build', done, total, name, featureType, index })
+  })
   const t1 = performance.now()
   try {
     const m = resultOfOcc(R, b, recipe.name || '')

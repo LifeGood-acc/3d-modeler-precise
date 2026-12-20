@@ -8,7 +8,7 @@
     "width": { "value": 50, "label": { "en": "Width", "de": "Breite" }, "min": 20, "max": 200 },
     "thickness": { "value": 6, "label": { "en": "Thickness", "de": "Dicke" }, "min": 1, "max": 40 },
     "hole_d": { "value": 5, "label": { "en": "Hole diameter", "de": "Lochdurchmesser" }, "min": 1, "max": 20 },
-    "edge": { "value": 8, "label": { "en": "Hole distance from the edge", "de": "Randabstand der Löcher" }, "min": 3, "max": 30 },
+    "edge": { "value": 8, "label": { "en": "Hole center from edge", "de": "Lochmitte vom Rand" }, "min": 3, "max": 30 },
     "slot_l": { "value": 24, "label": { "en": "Slot length", "de": "Langloch Länge" } },
     "slot_w": { "value": 6, "label": { "en": "Slot width", "de": "Langloch Breite" } }
   },

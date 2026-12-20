@@ -317,10 +317,31 @@ try {
       await b.ev(`(() => {
         const status = document.getElementById('ex-result')
         window.__stepStatus = []
+        window.__stepMessages = []
+        const BrowserWorker = window.Worker
+        window.Worker = class extends BrowserWorker {
+          constructor(url, options) {
+            super(url, options)
+            if (String(url).endsWith('/worker-precise.js')) {
+              this.addEventListener('message', ({ data }) => {
+                if (data.phase === 'build') {
+                  window.__stepMessages.push([data.type, data.featureType, data.index, data.done, data.total])
+                }
+              })
+            }
+          }
+        }
         new MutationObserver(() => window.__stepStatus.push(status.textContent)).observe(status, { childList: true })
       })()`)
       await b.click('#b-ex-make')
       await b.waitFor(`document.getElementById('b-ex-make').textContent.includes(${JSON.stringify(save)})`, 60000, 'two-part STEP copy')
+      const messages = await b.ev('window.__stepMessages')
+      const expected = [
+        ['progress', 'box', 0, 0, 4], ['progress', 'hole', 2, 1, 4],
+        ['progress', 'box', 1, 2, 4], ['progress', 'hole', 3, 3, 4]
+      ]
+      check(JSON.stringify(messages) === JSON.stringify(expected),
+        `STEP (${lang}): real Worker messages preserve the feature type, recipe index and calculation counter`, JSON.stringify(messages))
       const progress = (await b.ev('window.__stepStatus')).map((line) => line.match(pattern)).filter(Boolean)
         .map((match) => match.slice(1).map(Number))
       check(JSON.stringify(progress) === JSON.stringify([[1, 1, 4], [3, 2, 4], [2, 3, 4], [4, 4, 4]]),
