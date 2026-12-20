@@ -2,6 +2,15 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
+## 0.17.0
+
+Release notes: `RELEASE-NOTES-0.17.0.md`.
+
+- Prepare revisioned copies with export details, and cancel or retry STEP preparation with separate recipe and file-writing progress. Once Orca's Save dialog opens, it holds that revision's bytes. Cancel the dialog and prepare a new copy if the recipe changes.
+- Show spacing between confirmed hole rims on the same finished part. Pick three highlighted points on a single confirmed rim to show its recipe diameter alongside the mesh measurement.
+- Show wall scan progress, cancel and repeat scans, and distinguish earlier revisions, missing samples and isolated thin samples from a thin-wall warning.
+- Add a German README and workflow diagram, refresh the STEP screenshot, and add GitHub Actions checks for Node 20 and 24, the vendored build and published files and history.
+
 ## 0.16.1
 
 Release notes: `RELEASE-NOTES-0.16.1.md`.
