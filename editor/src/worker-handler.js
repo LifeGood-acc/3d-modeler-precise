@@ -24,7 +24,7 @@ export function createHandler(kernel) {
         const r = await kernel.build(data.recipe)
         last = r.part
         const steps = r.plan.steps.map((s) => ({ index: s.index, type: s.type, name: s.name, part: s.part, op: s.op, shape: s.shape.kind, instances: s.placements.length }))
-        return { reply: { id, type: 'built', engine: kernel.engine, buildMs: r.buildMs, analyzeMs: r.analyzeMs, meshMs: r.meshMs, liveObjects: r.liveObjects, analysis: r.analysis, params: r.plan.params, steps, holeReferences: r.holeReferences, part: r.part, partList: r.partList.length > 1 ? r.partList : undefined } }
+        return { reply: { id, type: 'built', engine: kernel.engine, buildMs: r.buildMs, analyzeMs: r.analyzeMs, meshMs: r.meshMs, liveObjects: r.liveObjects, analysis: r.analysis, params: r.plan.params, steps, holeReferences: r.holeReferences, part: r.part, partKeys: r.plan.parts.map((p) => p.name), partList: r.partList.length > 1 ? r.partList : undefined } }
       }
       if (type === 'thin') {
         const t0 = performance.now()

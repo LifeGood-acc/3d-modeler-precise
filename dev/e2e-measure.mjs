@@ -3,7 +3,7 @@
 // of 5 mm, 8 mm from the edge): a distance between two chosen points, a straight edge end to end, the diameter of a hole from three rim points, an angle; then the
 // list tab, dragging nothing, Esc, a changed recipe drops the old measurements, and in the enclosure template a click chooses a part (blue cover, card, F fits it).
 //   node dev/e2e-measure.mjs [--shots <dir>]
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launch } from './cdp.mjs'
@@ -192,6 +192,60 @@ try {
   const px = await b.ev(`(async () => { const r = await window.__h.view.png({ size: 0, transparent: false }); const bmp = await createImageBitmap(new Blob([r.bytes], { type: 'image/png' })); const c = new OffscreenCanvas(bmp.width, bmp.height); const x = c.getContext('2d'); x.drawImage(bmp, 0, 0); const box = document.getElementById('gl').getBoundingClientRect(); return [...x.getImageData(Math.round((${lx} - box.left) * bmp.width / box.width), Math.round((${ly} - box.top) * bmp.height / box.height), 1, 1).data] })()`)
   check(px[2] - px[0] < 40, 'the chosen part is not blue in the picture (the cover is left out; a grey surface, not 37/99/235)', JSON.stringify(px))
   check((await b.ev('window.__h.view.info().selectionVisible')) === true, 'the choice is shown again after the picture')
+
+  // Only an actual cap-to-wall rim in the final part can support a hole pair.
+  const separate = JSON.parse(readFileSync(resolve(here, '..', 'examples', 'hole-spacing-separated.3dparam'), 'utf8'))
+  const pattern = structuredClone(separate)
+  pattern.features.pop()
+  pattern.features[1].pattern = { kind: 'linear', n: [2, 1], d: ['spacing', 0] }
+  const outside = structuredClone(separate)
+  outside.features[2].at = [85, 0, 0]
+  const fillHole = { type: 'box', name: 'Flush fill', size: [22, 22, 6], at: [30, 0, 0] }
+  const filled = { ...separate, features: [...separate.features, fillHole] }
+  const filledPattern = { ...pattern, features: [...pattern.features, fillHole] }
+  const otherPart = structuredClone(separate)
+  otherPart.features[2].part = 'Second part'
+  otherPart.features.splice(2, 0, { type: 'box', part: 'Second part', size: [35, 35, 6], at: [30, 0, 0] })
+  for (const [lang, tool, partner, center, gap] of [
+    ['de', 'Lochwerkzeug im Rezept', 'Nächste Bohrung:', 'Mitte–Mitte 60 mm', 'Innenkanten laut Rezept 40 mm'],
+    ['en', 'Recipe hole tool', 'Nearest hole:', 'Center to center 60 mm', 'Recipe rim spacing 40 mm']
+  ]) {
+    for (const engine of ['mesh', 'precise']) {
+      await open('plate', lang)
+      await b.click('#tab-features')
+      await b.ev(`(() => {
+        const view = window.__h.view
+        const guide = view.setHoleGuide.bind(view)
+        view.setHoleGuide = (lines) => {
+          window.__guideLines = lines
+          guide(lines)
+        }
+      })()`)
+      for (const [name, fixture, paired, named] of [
+        ['separate Ø20 holes', separate, true, true], ['two-hole pattern', pattern, true, false],
+        ['hole tool outside the plate', outside, false, false], ['flush filled hole', filled, false, false],
+        ['flush filled pattern hole', filledPattern, false, false], ['hole on another part', otherPart, false, false]
+      ]) {
+        await b.ev(`window.__outside(${JSON.stringify(JSON.stringify({ ...fixture, engine }))})`)
+        await b.waitFor(`window.__h.state.build?.rev === window.__h.rev && window.__h.state.build.engine === ${JSON.stringify(engine)}`, 60000, name)
+        await b.click('.fr[data-i="0"]')
+        await b.click('.fr[data-i="1"]')
+        const guide = await b.ev(`(() => {
+          const status = document.getElementById('hole-reference')
+          const lines = window.__guideLines || []
+          let rightRim = false
+          for (let i = 0; i < lines.length; i += 6) {
+            const onRim = (j) => Math.abs(Math.hypot(lines[j] - 30, lines[j + 1]) - 10) < 0.1
+            if (onRim(i) && onRim(i + 3)) rightRim = true
+          }
+          return { text: status.hidden ? '' : status.textContent, rightRim, outside: lines.some((v, i) => i % 3 === 0 && v > 60) }
+        })()`)
+        check(guide.text.includes(tool) && guide.text.includes('Ø 20 mm') && guide.text.includes(partner) === named &&
+          guide.text.includes(center) === paired && guide.text.includes(gap) === paired && guide.rightRim === paired && !guide.outside,
+          `(${lang}, ${engine}) ${name}: rim guide requires a retained rim on the same part`, JSON.stringify(guide))
+      }
+    }
+  }
   check(!b.logs().some((x) => /csp-violation|EXCEPTION|rejection/.test(x)), 'no CSP violation, no exception in the whole run', b.logs().filter((x) => /csp|EXC|rejection/.test(x)).join(' | '))
 } catch (e) {
   console.log('FAIL exception', e && e.message)

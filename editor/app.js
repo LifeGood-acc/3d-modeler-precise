@@ -22,7 +22,7 @@ import { createWorkerClient } from './src/worker-client.js'
 import { calcStatus } from './src/calc-status.js'
 import { exportName } from './src/exports.js'
 import { openExportDialog as openExport } from './export-dialog.js'
-import { holeGuide, nearestHoleReference } from './src/hole-reference.js'
+import { holeGuide } from './src/hole-reference.js'
 import { renderCheck as renderCheckTab } from './check-ui.js'
 import { openKeysDialog as openKeys, openAboutDialog as openAbout } from './info-dialogs.js'
 import { askConfirm } from './shared/confirm-dialog.js'
@@ -624,9 +624,11 @@ function updateHoleGuide() {
     reference = references[selected]
     if (reference) {
       if (reference === shownHole) return // partner and primary belong to the same immutable build
-      const partnerIndex = nearestHoleReference(references, selected)
+      const { partKeys, partList, part } = state.build
+      const partIndex = partKeys.indexOf(reference.part)
+      const mesh = (partList || [part])[partIndex]
+      const { lines, edge, distance, gap, partnerIndex } = holeGuide(references, selected, mesh)
       const partner = references[partnerIndex]
-      const { lines, edge, distance, gap } = holeGuide(reference, partner)
       view.setHoleGuide(lines)
       const mm = (v) => fmt(v, 2)
       const texts = [T('hole_reference', { d: mm(reference.diameter) })]
