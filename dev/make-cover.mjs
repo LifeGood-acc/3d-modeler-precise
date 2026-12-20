@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 // Makes the catalog cover docs/images/cover.png (1600 x 1000, 256-colour palette PNG) in three steps:
-//   1. a screenshot of the real interface (1280 x 800 CSS px at device scale 2) through the browser harness (dev/harness_server.py),
-//      with the scene described in dev/cover-scene.mjs (file, theme and the clicks that set it up);
-//   2. the frame: the screenshot as a window on a dark gradient, with the plugin's icon, name and one line of text (FRAME_HTML below);
+//   1. a transparent model render from the plugin through the browser harness (dev/harness_server.py);
+//   2. the frame: the model on the right, with the title and edition badge on the left (FRAME_HTML below);
 //   3. the colours reduced to a palette of 256 (k-means, Floyd-Steinberg dither at 0.6), so that the file stays small.
 // Every step is deterministic; the only input from outside the plugin folder is the browser. Docs: docs/COVER.md.
 //   node dev/make-cover.mjs [out-dir]        (default docs/images)
-// COVER_KEEP=<dir> also keeps the screenshot and the framed picture before the palette (shot.png, framed.png) in <dir>.
+// COVER_KEEP=<dir> also keeps model.png and the unquantized framed.png in <dir>.
 // Browser: the headless shell of Playwright (`npx playwright install chromium-headless-shell`), or the binary named in CHROME.
 // Google Chrome is never started.
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import zlib from 'node:zlib'
-import scene from './cover-scene.mjs'
+import scene, { enclosureCallout } from './cover-scene.mjs'
 import { browserPath } from './browser.mjs'
+import { parseRecipe, planRecipe } from '../editor/src/recipe.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const plugin = resolve(here, '..')
@@ -58,11 +58,6 @@ async function launch(dir) {
       while (Date.now() - t0 < ms) { try { if (await b.ev(expr)) return } catch { /* page still loading */ } await sleep(100) }
       throw new Error('timeout waiting for ' + what)
     },
-    // mouse-wheel steps (zoom in) at the middle of the largest canvas
-    async zoom(steps, pause = 60) {
-      const r = await b.ev(`(() => { const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0].getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2] })()`)
-      for (let i = 0; i < steps; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: r[0], y: r[1], deltaX: 0, deltaY: -120 }); await sleep(pause) }
-    },
     async shot(file) { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(file, Buffer.from(r.result.data, 'base64')) },
     errors() { return events.filter((e) => e.method === 'Runtime.exceptionThrown').map((e) => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text) },
     async close() { try { ws.close() } catch { /* closed */ } chrome.kill(); server.kill(); await sleep(300) }
@@ -70,27 +65,121 @@ async function launch(dir) {
   return b
 }
 
-// The frame around the screenshot. Parameters come in the query string: icon, shot, name, badge, b (badge colour), tag, a1, a2 (the two glows).
-const FRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
+// Render the real model using the editor's transparent PNG export and trim its empty margins.
+const MODEL_PNG = `async ({ point, rimBase }) => {
+  const { state, view } = window.__h
+  if (state.buildError) throw new Error(state.buildError.message)
+  if (state.build.engine !== 'precise' || !state.build.analysis.watertight) {
+    throw new Error('The cover needs a watertight Precise solid')
+  }
+  const { modelRoot, canvas: viewport } = view.host()
+  for (const object of modelRoot.children) {
+    if (object.isLineSegments) {
+      object.material.color.set('#d6ad66')
+      object.material.transparent = true
+      object.material.opacity = 0.72
+    }
+    if (object.isMesh) {
+      // Tint the rendered chamfer faces. Keep the steel color on the top and walls.
+      const { position, normal } = object.geometry.attributes
+      const colors = position.clone()
+      const steel = object.material.color.clone()
+      const gold = steel.clone().set('#d4a759')
+      let accents = 0
+      for (let i = 0; i < position.count; i++) {
+        const slope = normal.getZ(i)
+        const rim = position.getZ(i) >= rimBase - 0.001 && slope > 0.45 && slope < 0.9
+        if (rim) accents++
+        const color = rim ? gold : steel
+        colors.setXYZ(i, color.r, color.g, color.b)
+      }
+      if (!accents) throw new Error('No chamfer faces found for the gold rim')
+      object.geometry.setAttribute('color', colors)
+      object.material.color.set('white')
+      object.material.vertexColors = true
+      object.material.needsUpdate = true
+    }
+  }
+  const [x, y] = view.project(...point)
+  const rect = viewport.getBoundingClientRect()
+  const { bytes } = await view.png({ size: 1600, transparent: true })
+  const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+  const { width, height } = image
+  const canvas = new OffscreenCanvas(width, height)
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(image, 0, 0)
+  const { data } = ctx.getImageData(0, 0, width, height)
+  let left = width, top = height, right = -1, bottom = -1
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!data[(y * width + x) * 4 + 3]) continue
+      left = Math.min(left, x)
+      top = Math.min(top, y)
+      right = Math.max(right, x)
+      bottom = Math.max(bottom, y)
+    }
+  }
+  if (right < left) throw new Error('Empty model render')
+  if (left === 0 || top === 0 || right === width - 1 || bottom === height - 1) {
+    throw new Error('Model touches the render boundary')
+  }
+  const crop = new OffscreenCanvas(right - left + 1, bottom - top + 1)
+  crop.getContext('2d').drawImage(image, -left, -top)
+  const png = await crop.convertToBlob({ type: 'image/png' })
+  return {
+    png: new Uint8Array(await png.arrayBuffer()).toBase64(),
+    x: ((x - rect.left) / rect.width * width - left) / crop.width,
+    y: ((y - rect.top) / rect.height * height - top) / crop.height
+  }
+}`
+
+const FRAME_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
 html,body{margin:0;width:1600px;height:1000px;overflow:hidden}
-body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif;color:#fff;position:relative;
- background:radial-gradient(1200px 700px at 15% -10%,var(--a1),transparent 60%),radial-gradient(1000px 800px at 110% 120%,var(--a2),transparent 60%),linear-gradient(160deg,#14161c,#0b0c10)}
-.head{position:absolute;left:112px;top:34px;right:112px;height:76px;display:flex;align-items:center;gap:20px}
-.head img{width:68px;height:68px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.name{font-size:40px;font-weight:700;letter-spacing:-.5px;line-height:1}
-.tag{font-size:21px;color:rgba(255,255,255,.72);margin-top:8px;line-height:1}
-.badge{margin-left:14px;font-size:18px;font-weight:700;padding:5px 12px;border-radius:999px;background:var(--b);color:#111;vertical-align:6px;letter-spacing:.3px}
-.win{position:absolute;left:112px;top:138px;width:1376px;height:860px;border-radius:18px 18px 0 0;overflow:hidden;
- box-shadow:0 0 0 1px rgba(255,255,255,.14),0 30px 80px rgba(0,0,0,.55)}
-.win img{width:1376px;height:860px;display:block}
-</style></head><body><div class="head"><img id="ic"><div><div class="name"><span id="nm"></span><span id="bd" class="badge" hidden></span></div><div class="tag" id="tg"></div></div></div>
-<div class="win"><img id="sh"></div>
+body{position:relative;font-family:Arial,sans-serif;color:#fff;
+ background:radial-gradient(ellipse at 68% 50%,var(--glow),transparent 59%),linear-gradient(160deg,#14161c,#0b0c10)}
+.copy{position:absolute;left:128px;top:363px}
+.name{margin:0;font-size:96px;font-weight:700;line-height:1;letter-spacing:-.03em}
+.name span{display:block}
+.badge{display:inline-block;margin-top:22px;padding:3px 16px;border:2px solid currentColor;border-radius:12px;
+ color:var(--badge);font-size:48px;font-weight:700;line-height:1}
+.motif{position:absolute;left:690px;top:120px;width:782px;height:760px}
+.model{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;
+ filter:drop-shadow(0 26px 26px #000a)}
+.radius{position:absolute;top:calc(100% - 60px);transform:translateX(-50%);
+ color:#ffda8b;font-size:50px;font-weight:700;line-height:1;white-space:nowrap}
+.leader{position:absolute;height:4px;background:#e8bc6d;transform-origin:left center}
+.leader::before{content:"";position:absolute;left:-6px;top:-4px;width:12px;height:12px;
+ border-radius:50%;background:#ffda8b}
+</style></head><body>
+<div class="copy"><h1 class="name"><span id="first"></span><span id="second"></span></h1><span class="badge" id="edition"></span></div>
+<div class="motif" id="motif"><img id="model" class="model" alt=""><div id="leader" class="leader"></div><div id="radius" class="radius"></div></div>
 <script>
-const q=new URLSearchParams(location.search),s=document.documentElement.style
-s.setProperty('--a1',q.get('a1'));s.setProperty('--a2',q.get('a2'));s.setProperty('--b',q.get('b')||'#fff')
-ic.src=q.get('icon');sh.src=q.get('shot');nm.textContent=q.get('name');tg.textContent=q.get('tag')
-if(q.get('badge')){bd.hidden=false;bd.textContent=q.get('badge')}
-Promise.all([...document.images].map(i=>i.decode())).then(()=>document.title='ready')
+const q = new URLSearchParams(location.search)
+document.documentElement.style.setProperty('--glow', q.get('glow'))
+document.documentElement.style.setProperty('--badge', q.get('badgeColor'))
+document.getElementById('first').textContent = q.get('firstLine')
+document.getElementById('second').textContent = q.get('secondLine')
+document.getElementById('edition').textContent = q.get('badge')
+const model = document.getElementById('model')
+const motif = document.getElementById('motif')
+const leader = document.getElementById('leader')
+const radius = document.getElementById('radius')
+radius.textContent = q.get('radius')
+model.src = q.get('model')
+Promise.all([model.decode(), document.fonts.ready]).then(() => {
+  const scale = Math.min(motif.clientWidth / model.naturalWidth, motif.clientHeight / model.naturalHeight)
+  const width = model.naturalWidth * scale, height = model.naturalHeight * scale
+  const x = (motif.clientWidth - width) / 2 + Number(q.get('x')) * width
+  const y = (motif.clientHeight - height) / 2 + Number(q.get('y')) * height
+  const labelX = Math.max(radius.offsetWidth / 2, x - 80)
+  const dx = labelX - x, dy = radius.offsetTop - 12 - y
+  radius.style.left = labelX + 'px'
+  leader.style.left = x + 'px'
+  leader.style.top = y + 'px'
+  leader.style.width = Math.hypot(dx, dy) + 'px'
+  leader.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)'
+  document.title = 'ready'
+})
 </script></body></html>
 `
 
@@ -187,26 +276,24 @@ export function palettePng({ W, H, px }, K = 256) {
 }
 
 export async function makeCover(outDir = join(plugin, 'docs', 'images')) {
+  const callout = enclosureCallout(planRecipe(parseRecipe(readFileSync(scene.file, 'utf8'))))
   const dir = mkdtempSync(join(tmpdir(), 'cover-'))
   let b
   try {
     b = await launch(dir)
-    const file = await scene.file(dir)
-    // 1. the screenshot of the interface
+    // 1. the transparent model render
     await b.resize(1280, 800, 2)
-    await b.open(`/h/index.html?file=${encodeURIComponent(file)}&lang=en&theme=${scene.theme}`)
+    await b.open(`/h/index.html?file=${encodeURIComponent(scene.file)}&lang=en&theme=${scene.theme}`)
     await b.waitFor(scene.ready, 120000, 'the file')
-    await sleep(800)
-    await scene.steps(b, sleep)
-    await sleep(600)
-    await b.shot(join(dir, 'shot.png'))
+    const model = join(dir, 'model.png')
+    const render = await b.ev(`(${MODEL_PNG})(${JSON.stringify(callout)})`)
+    writeFileSync(model, Buffer.from(render.png, 'base64'))
     const errors = b.errors()
     if (errors.length) throw new Error('errors in the page: ' + errors.join(' | '))
     // 2. the frame
     writeFileSync(join(dir, 'frame.html'), FRAME_HTML)
-    writeFileSync(join(dir, 'icon.png'), readFileSync(join(plugin, scene.frame.icon)))
     const u = pathToFileURL(join(dir, 'frame.html'))
-    const params = { ...scene.frame, icon: pathToFileURL(join(dir, 'icon.png')).href, shot: pathToFileURL(join(dir, 'shot.png')).href }
+    const params = { ...scene.frame, model: pathToFileURL(model).href, radius: callout.label, x: render.x, y: render.y }
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v)
     await b.resize(1600, 1000, 1)
     await b.open(u.href)
@@ -220,7 +307,7 @@ export async function makeCover(outDir = join(plugin, 'docs', 'images')) {
     console.log('wrote cover.png', png.length, 'bytes')
     if (process.env.COVER_KEEP) {
       mkdirSync(process.env.COVER_KEEP, { recursive: true })
-      for (const n of ['shot.png', 'framed.png']) writeFileSync(join(process.env.COVER_KEEP, n), readFileSync(join(dir, n)))
+      for (const n of ['model.png', 'framed.png']) writeFileSync(join(process.env.COVER_KEEP, n), readFileSync(join(dir, n)))
     }
   } finally {
     if (b) await b.close()

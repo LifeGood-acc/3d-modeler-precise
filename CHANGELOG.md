@@ -2,6 +2,13 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
+## 0.17.1
+
+[Release notes](docs/releases/0.17.1.md).
+
+- Show a milled enclosure on the cover, with gold highlights and a 10 mm outer corner radius taken from the model recipe.
+- Include the enclosure recipe and document how to regenerate the cover.
+
 ## 0.17.0
 
 [Release notes](docs/releases/0.17.0.md).

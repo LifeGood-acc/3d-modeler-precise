@@ -1,0 +1,20 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Milled enclosure",
+  "params": {
+    "corner_radius": { "value": 10, "label": { "en": "Outer corner radius", "de": "Äußerer Eckenradius" } },
+    "rim_chamfer": { "value": 1.6, "label": { "en": "Rim chamfer", "de": "Randfase" } }
+  },
+  "features": [
+    { "type": "box", "name": "Enclosure blank", "size": [116, 88, 24] },
+    { "type": "fillet", "name": "Round the outside corners", "radius": "corner_radius", "edges": "parallel-z" },
+    { "type": "chamfer", "name": "Bevel the outer rim", "size": "rim_chamfer", "edges": "top" },
+    { "type": "extrude", "op": "cut", "name": "Mill the rounded pocket", "h": 24, "at": [0, 0, 6],
+      "profile": { "kind": "rect", "w": 70, "h": 64, "r": 9 } },
+    { "type": "hole", "name": "Counterbored screw holes", "d": 6, "depth": "through",
+      "counterbore": { "d": 13, "depth": 5 }, "at": [-46, -31, 0],
+      "pattern": { "kind": "linear", "n": [2, 2], "d": [92, 62] } }
+  ]
+}
