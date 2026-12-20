@@ -134,6 +134,11 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1)), camera)
     return ray.intersectObject(mesh, false)[0] || null
   }
+
+  function partOfHit(hit) {
+    if (!Number.isInteger(hit?.faceIndex) || hit.object !== mesh) return -1
+    return ranges ? ranges.findIndex((r) => hit.faceIndex >= r.start && hit.faceIndex < r.end) : 0
+  }
   function clearHelpers() {
     for (const o of [...helpers.children]) {
       helpers.remove(o)
@@ -325,9 +330,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
     },
     /** The part index under a client position, or -1 (no hit, or one part only). */
     partAt(cx, cy) {
-      const hit = hitAt(cx, cy)
-      if (!hit || !ranges) return -1
-      return ranges.findIndex((r) => hit.faceIndex >= r.start && hit.faceIndex < r.end)
+      return ranges ? partOfHit(hitAt(cx, cy)) : -1
     },
     /** Fit the camera to one part (the view direction stays). */
     framePart(k) {
@@ -353,7 +356,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
     },
     /** What the shared measuring tool needs from the view (it draws into `modelRoot`, so the markers turn with the model). */
     host() {
-      return { modelRoot: group, camera, canvas, controls, requestRender: request, pickAt: hitAt, diag: () => (state.bounds ? Math.hypot(...state.bounds.size) : 1) }
+      return { modelRoot: group, camera, canvas, controls, requestRender: request, pickAt: hitAt, partOfHit, diag: () => (state.bounds ? Math.hypot(...state.bounds.size) : 1) }
     },
     /** A client position of a world point (for tests and for hints). */
     project(x, y, z) {

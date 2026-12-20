@@ -1,4 +1,5 @@
 import { SEG } from './recipe.js'
+import { nearestSegment } from '../shared/measure.js'
 
 // Nominal tool marks before later features can change the hole rims.
 export function holeReference(step, bounds) {
@@ -108,6 +109,29 @@ export function retainedHoleRim(mesh, [x, y, z], radius) {
   return match
 }
 
+/** Nominal diameter only when all three picks match one confirmed rim on this part. */
+export function matchingHoleRim({ references, part, mesh }, points, circle) {
+  if (!references || !mesh || !circle.ok || points.length !== 3) return
+  let match
+  for (const reference of Object.values(references)) {
+    if (!reference.vertical || reference.part !== part) continue
+    const radius = reference.rimDiameter / 2
+    const band = radius * 0.1
+    if (Math.abs(circle.radius - radius) > band) continue
+    for (const center of reference.centers) {
+      const [x, y, z] = center
+      if (Math.hypot(circle.center[0] - x, circle.center[1] - y) > band) continue
+      const plane = [x, y, Math.fround(z)]
+      if (!points.every((p) => samePlane(p, plane) && Math.abs(Math.hypot(p[0] - x, p[1] - y) - radius) <= band)) continue
+      const rim = retainedHoleRim(mesh, center, radius)
+      if (!rim || !points.every((p) => nearestSegment(rim, p).distance <= band)) continue
+      if (match !== undefined) return
+      match = reference.rimDiameter
+    }
+  }
+  return match
+}
+
 /** Choose the nearest confirmed single-hole partner, or confirm both centers of a two-hole pattern. */
 function retainedPair(references, selected, mesh, rims) {
   const reference = references[selected]
@@ -142,18 +166,20 @@ export function holeGuide(references, selected, mesh) {
     line([x, y - length, z], [x, y + length, z])
   }
   for (const center of centers) cross(center, reference.diameter)
-  const [a] = centers
   const rims = centers.map((center) => vertical ? retainedHoleRim(mesh, center, rimDiameter / 2) : undefined)
   for (const rim of new Set(rims)) if (rim) for (const value of rim) lines.push(value)
-  const result = { lines, hasToolOnly: rims.some((rim) => !rim) }
-  if (!rims[0]) return result
-  if (a.every((v, k) => v >= bounds.min[k] && v <= bounds.max[k])) {
-    result.edge = [0, 1].map((k) => {
-      const end = [...a]
-      end[k] = a[k] - bounds.min[k] <= bounds.max[k] - a[k] ? bounds.min[k] : bounds.max[k]
-      line(a, end)
-      return Math.abs(a[k] - end[k])
+  const toolOnly = centers.flatMap((_, i) => rims[i] ? [] : [i + 1])
+  const result = { lines, toolOnly }
+  const edgeIndex = rims.findIndex((rim, i) => rim && centers[i].every((v, k) => v >= bounds.min[k] && v <= bounds.max[k]))
+  if (edgeIndex >= 0) {
+    const center = centers[edgeIndex]
+    const offsets = [0, 1].map((k) => {
+      const end = [...center]
+      end[k] = center[k] - bounds.min[k] <= bounds.max[k] - center[k] ? bounds.min[k] : bounds.max[k]
+      line(center, end)
+      return Math.abs(center[k] - end[k])
     })
+    result.edge = { center: edgeIndex + 1, offsets }
   }
   const pair = retainedPair(references, selected, mesh, rims)
   if (pair) {
@@ -163,7 +189,7 @@ export function holeGuide(references, selected, mesh) {
       for (const value of pair.rim) lines.push(value)
     }
     result.distance = pair.distance
-    line(a, pair.center)
+    line(centers[0], pair.center)
     const combinedRadii = (rimDiameter + pair.other.rimDiameter) / 2
     if (pair.distance >= combinedRadii) result.gap = pair.distance - combinedRadii
   }

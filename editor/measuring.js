@@ -5,10 +5,11 @@ import { installMeasureInteraction } from './shared/measure-wire.js'
 import { buildMeasureTab } from './shared/measure-ui.js'
 import { h } from './ui.js'
 import { measureT, MEASURE_MODES } from './src/measure-text.js'
+import { matchingHoleRim } from './src/hole-reference.js'
 
 /**
- * ctx: { view, T (the page's text function), lang, stage (element), toast(text), confirm(opts) -> Promise<bool>, fmt(v, digits), onChange() }
- * Returns { measure, isOn(), setOn(on), mode(), setMode(m), tab: { panel, render() }, escape() -> bool, sync(), dropIfChanged(sig) }
+ * ctx: { view, T (the page's text function), lang, stage (element), toast(text), confirm(opts) -> Promise<bool>, fmt(v, digits), currentBuild(), onChange() }
+ * Returns { measure, isOn(), setOn(on), mode(), setMode(m), tab: { panel, render() }, escape() -> bool, sync(), dropIfChanged(sig), clearRecipeRim() }
  */
 export function createMeasuring(ctx) {
   const { view, T, lang, stage } = ctx
@@ -20,6 +21,9 @@ export function createMeasuring(ctx) {
   let lastSig = null
   let emptyAction
   let emptyHint
+  let circlePicks = []
+  let rimProofs = new WeakMap()
+  const recipeRim = h('div', { id: 'measure-recipe-rim' })
   const out = h('div', { id: 'measure-out', role: 'status' })
   out.hidden = true
   const barModes = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': T('meas_bar'), id: 'measure-modes' })
@@ -47,6 +51,35 @@ export function createMeasuring(ctx) {
     out.hidden = false
     out.className = isHint && lines.length <= 2 ? 'hint' : ''
     out.replaceChildren(...lines.map((text) => h('div', { text })))
+    if (!isHint) showRecipeRim()
+  }
+  function showRecipeRim() {
+    recipeRim.remove()
+    const picked = measure.store.get(measure.store.selected())
+    const proof = rimProofs.get(picked)
+    if (!proof || proof.build !== ctx.currentBuild() || picked.pts.some((p, i) => p !== proof.points[i])) return
+    recipeRim.textContent = T('meas_recipe_rim', { d: ctx.fmt(proof.diameter, 2) })
+    out.append(recipeRim)
+  }
+  function addPick(hit) {
+    if (mode !== 'circle' || measure.armed()) return measure.add(hit)
+    const count = measure.draft()?.count ?? 0
+    const selected = measure.store.selected()
+    const build = ctx.currentBuild()
+    const partIndex = host.partOfHit(hit)
+    circlePicks = circlePicks.slice(0, count)
+    if (circlePicks.length === count) circlePicks.push({ build, partIndex })
+    measure.add(hit)
+    const picked = measure.store.get(measure.store.selected())
+    if (count !== 2 || picked?.kind !== 'circle' || picked.id === selected) return
+    if (!build || partIndex < 0 || circlePicks.length !== 3 || circlePicks.some((p) => p.build !== build || p.partIndex !== partIndex)) return
+    const part = build.partKeys[partIndex]
+    const mesh = (build.partList ?? [build.part])[partIndex]
+    const diameter = matchingHoleRim({ references: build.holeReferences, part, mesh }, picked.pts, measure.compute(picked))
+    if (diameter === undefined) return
+    // A moved or replaced point loses its original hit provenance.
+    rimProofs.set(picked, { build, points: picked.pts.slice(), diameter })
+    showRecipeRim()
   }
   const measure = createMeasure({
     t,
@@ -92,10 +125,12 @@ export function createMeasuring(ctx) {
     if (emptyAction) emptyAction.textContent = on ? T('meas_stop') : t('mp_start')
     if (emptyHint) emptyHint.textContent = on ? T('meas_empty_active') : t('mp_empty')
   }
-  function setOn(next) {
+  function setOn(next, restoreFocus = false) {
     if (next === on) return
     if (!next) endDraft()
-    if (!next && (bar.contains(document.activeElement) || document.activeElement === emptyAction)) document.getElementById('b-measure').focus()
+    if (!next && (restoreFocus || bar.contains(document.activeElement) || document.activeElement === emptyAction)) {
+      document.getElementById('b-measure').focus({ preventScroll: true })
+    }
     on = next
     sync()
     measure.cancelDraft()
@@ -128,14 +163,14 @@ export function createMeasuring(ctx) {
     if (moved > 4 || !quick || e.button !== 0) return
     if (on) {
       const hit = host.pickAt(e.clientX, e.clientY)
-      if (hit) measure.add(hit)
+      if (hit) addPick(hit)
     } else if (ctx.onClickPart) ctx.onClickPart(e.clientX, e.clientY)
   })
   installMeasureInteraction({
     canvas: host.canvas,
     camera: host.camera,
     controls: host.controls,
-    measure,
+    measure: { ...measure, add: addPick },
     canEdit: () => on || (tab && tab.active()),
     isMeasuring: () => on,
     pickAt: host.pickAt
@@ -180,6 +215,11 @@ export function createMeasuring(ctx) {
     setMode,
     tab,
     sync,
+    clearRecipeRim() {
+      recipeRim.remove()
+      rimProofs = new WeakMap()
+      circlePicks = []
+    },
     /** Esc: leave the unfinished measurement, else leave measuring. True when something was done. */
     escape() {
       if (measure.armed && measure.armed()) {
@@ -192,7 +232,7 @@ export function createMeasuring(ctx) {
         return true
       }
       if (on) {
-        setOn(false)
+        setOn(false, true)
         return true
       }
       return false

@@ -198,6 +198,7 @@ if (!state.noWebgl) {
     toast: (text) => toast(text),
     confirm: (o) => askConfirm({ ...o, danger: false }),
     fmt,
+    currentBuild: () => canExport() ? state.build : null,
     onChange: () => {
       updateHoleGuide()
       renderChips()
@@ -282,6 +283,7 @@ async function runBuild() {
     state.fatal = null
     state.progress = null
     keepPrecise(engine === 'precise')
+    measuring?.clearRecipeRim()
     state.build = { ...r, roundTripMs: performance.now() - t0, rev: my }
     state.buildError = null
     state.busy = false
@@ -336,6 +338,7 @@ let thinTimer = 0
 let wallWorker = null
 function invalidateOperations() {
   rev++
+  measuring?.clearRecipeRim()
   clearTimeout(buildTimer)
   state.busy = false
   state.progress = null
@@ -627,14 +630,14 @@ function updateHoleGuide() {
       const { partKeys, partList, part } = state.build
       const partIndex = partKeys.indexOf(reference.part)
       const mesh = (partList || [part])[partIndex]
-      const { lines, edge, distance, gap, partnerIndex, hasToolOnly } = holeGuide(references, selected, mesh)
+      const { lines, edge, distance, gap, partnerIndex, toolOnly } = holeGuide(references, selected, mesh)
       const partner = references[partnerIndex]
       view.setHoleGuide(lines)
       const mm = (v) => fmt(v, 2)
       const texts = [T('hole_reference', { d: mm(reference.diameter) })]
       if (reference.rimDiameter !== reference.diameter) texts.push(T('hole_rim', { d: mm(reference.rimDiameter) }))
-      if (hasToolOnly) texts.push(T('hole_tool_only'))
-      if (edge) texts.push(T('hole_bounds', { x: mm(edge[0]), y: mm(edge[1]) }))
+      if (toolOnly.length) texts.push(T('hole_tool_only', { n: toolOnly.join(', ') }))
+      if (edge) texts.push(T('hole_bounds', { n: edge.center, x: mm(edge.offsets[0]), y: mm(edge.offsets[1]) }))
       if (partner) {
         const name = state.recipe.features[partnerIndex].name || T('type_hole')
         texts.push(T('hole_partner', { name, n: partnerIndex + 1, d: mm(partner.rimDiameter) }))

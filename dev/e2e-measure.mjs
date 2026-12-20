@@ -115,11 +115,12 @@ try {
   await b.ev(`window.__h.measuring.setMode('distance')`)
   await clickWorld(x0 + 10, y0 + 10, z1)
   check((await b.ev(`window.__h.measuring.measure.draft() && window.__h.measuring.measure.draft().count`)) === 1, 'one click is an unfinished measurement')
-  await b.ev(`document.getElementById('b-ms-done').focus()`)
+  const draftFocus = await b.ev(`document.activeElement.id`)
   await b.key('Escape')
-  check((await b.ev(`window.__h.measuring.measure.draft()`)) === null && (await b.ev(`window.__h.measuring.isOn()`)), 'Esc drops the unfinished point and stays in measuring')
+  check(await b.ev(`window.__h.measuring.measure.draft() === null && window.__h.measuring.isOn() && document.activeElement.id === ${JSON.stringify(draftFocus)}`),
+    'Esc drops the canvas draft and keeps focus and measurement mode')
   await b.key('Escape')
-  check((await b.ev(`document.activeElement.id`)) === 'b-measure', 'leaving measuring with the focus in the bar puts it back on the Messen button')
+  check((await b.ev(`document.activeElement.id`)) === 'b-measure', 'leaving measuring after a canvas click returns focus to the Messen button')
   check((await b.ev(`window.__h.measuring.isOn()`)) === false && (await b.ev(`document.getElementById('b-measure').getAttribute('aria-pressed')`)) === 'false', 'a second Esc leaves measuring')
   check((await list()).length === 4, 'the finished measurements stay')
 
@@ -205,8 +206,10 @@ try {
   sameRim.features[2].d = 19.99
   const fillHole = { type: 'box', name: 'Flush fill', size: [22, 22, 6], at: [30, 0, 0] }
   const filled = { ...separate, features: [...separate.features, fillHole] }
-  const filledPattern = { ...pattern, features: [...pattern.features, fillHole] }
-  const firstFilledPattern = { ...pattern, features: [...pattern.features, { ...fillHole, at: [-30, 0, 0] }] }
+  const offsetPattern = structuredClone(pattern)
+  offsetPattern.features[1].at = [-34, 0, 0]
+  const fillPatternAt = (x) => ({ ...offsetPattern, features: [...offsetPattern.features, { ...fillHole, at: [x, 0, 0] }] })
+  const offsetRims = [[-34, 0, 10], [26, 0, 10]]
   const plate = JSON.parse(readFileSync(tpl('plate'), 'utf8'))
   const edge = plate.params.edge.value
   const holeX = plate.params.length.value / 2 - edge
@@ -217,9 +220,11 @@ try {
   const otherPart = structuredClone(separate)
   otherPart.features[2].part = 'Second part'
   otherPart.features.splice(2, 0, { type: 'box', part: 'Second part', size: [35, 35, 6], at: [30, 0, 0] })
-  for (const [lang, tool, partner, center, gap] of [
-    ['de', 'Lochwerkzeug im Rezept', 'Nächste Bohrung:', 'Mitte–Mitte 60 mm', 'Innenkanten laut Rezept 40 mm'],
-    ['en', 'Recipe hole tool', 'Nearest hole:', 'Center to center 60 mm', 'Recipe rim spacing 40 mm']
+  for (const [lang, tool, partner, center, gap, toolOnly, edgeText, recipeRim] of [
+    ['de', 'Lochwerkzeug im Rezept', 'Nächste Bohrung:', 'Mitte–Mitte 60 mm', 'Innenkanten laut Rezept 40 mm',
+      'Werkzeugpositionen ohne bestätigten Lochrand:', 'Bestätigte Lochmitte', 'Passender Lochrand im Rezept: Ø 20 mm'],
+    ['en', 'Recipe hole tool', 'Nearest hole:', 'Center to center 60 mm', 'Recipe rim spacing 40 mm',
+      'Tool positions without a confirmed rim:', 'Confirmed hole center', 'Matching hole rim in the recipe: Ø 20 mm']
   ]) {
     for (const engine of ['mesh', 'precise']) {
       await open('plate', lang)
@@ -232,13 +237,13 @@ try {
           guide(lines)
         }
       })()`)
-      for (const [name, fixture, paired, named, probes, retained] of [
+      for (const [name, fixture, paired, named, probes, retained, remaining] of [
         ['separate Ø20 holes', separate, true, true, [leftRim, rightRim], [true, true]],
         ['two-hole pattern', pattern, true, false, [leftRim, rightRim], [true, true]],
         ['hole tool outside the plate', outside, false, false, [leftRim, rightRim], [true, false]],
         ['flush filled hole', filled, false, false, [leftRim, rightRim], [true, false]],
-        ['filled second pattern hole', filledPattern, false, false, [leftRim, rightRim], [true, false]],
-        ['filled first pattern hole', firstFilledPattern, false, false, [leftRim, rightRim], [false, true]],
+        ['filled second pattern hole', fillPatternAt(26), false, false, offsetRims, [true, false], { center: 1, x: -34, filledX: 26, edgeX: -60, offset: 26 }],
+        ['filled first pattern hole', fillPatternAt(-34), false, false, offsetRims, [false, true], { center: 2, x: 26, filledX: -34, edgeX: 60, offset: 34 }],
         ['hole on another part', otherPart, false, false, [leftRim, rightRim], [true, false]],
         ['two tools sharing a single rim', sameRim, false, false, [leftRim, rightRim], [true, false]],
         ['four holes in the plate template', plate, false, false, fourRings, [true, true, true, true]]
@@ -257,12 +262,59 @@ try {
             }
             return false
           })
-          return { text: status.hidden ? '' : status.textContent, rims, outside: lines.some((v, i) => i % 3 === 0 && v > 60) }
+          const segments = Array.from({ length: lines.length / 6 }, (_, i) => lines.slice(i * 6, i * 6 + 6).join(','))
+          return { text: status.hidden ? '' : status.textContent, rims, segments, outside: lines.some((v, i) => i % 3 === 0 && v > 60) }
         })()`)
         check(guide.text.includes(tool) && guide.text.includes(partner) === named &&
           guide.text.includes(center) === paired && guide.text.includes(gap) === paired &&
           JSON.stringify(guide.rims) === JSON.stringify(retained) && !guide.outside,
-          `(${lang}, ${engine}) ${name}: rim guide requires a retained rim on the same part`, JSON.stringify(guide))
+          `(${lang}, ${engine}) ${name}: rim guide requires a retained rim on the same part`, JSON.stringify({ text: guide.text, rims: guide.rims }))
+        if (!remaining) continue
+        const { center: n, x, filledX, edgeX, offset } = remaining
+        const top = fixture.features[0].size[2]
+        const labels = guide.text.split(' · ')
+        check(labels.includes(`${toolOnly} ${3 - n}`) && !labels.some((s) => s.startsWith(`${edgeText} ${3 - n} `)) &&
+          labels.some((s) => s.startsWith(`${edgeText} ${n} `) && s.endsWith(`X ${offset} mm / Y 25 mm`)) &&
+          guide.segments.includes([x, 0, top, edgeX, 0, top].join(',')) && guide.segments.includes([x, 0, top, x, -25, top].join(',')),
+          `(${lang}, ${engine}) ${name}: X/Y are drawn and labeled from the remaining confirmed center`, guide.text)
+
+        await b.click('#b-measure')
+        await b.click('#measure-modes button[data-v="circle"]')
+        await b.ev(`window.__h.view.frame('top')`)
+        await sleep(200)
+        let count = (await list()).length
+        for (const [description, cx, expected] of [
+          ['remaining rim', x, recipeRim], ['free circle', 0, null],
+          ['filled position', filledX, null], ['remaining rim via existing markers', x, recipeRim]
+        ]) {
+          const radius = 10.4
+          for (const step of [0, 120, 240]) {
+            const a = step * Math.PI / 180
+            await clickWorld(cx + radius * Math.cos(a), radius * Math.sin(a), top)
+            if (step === 0) check(await b.ev(`!document.getElementById('measure-recipe-rim')`),
+              `(${lang}, ${engine}) ${name}: new ${description} draft clears the previous recipe label`)
+          }
+          count++
+          const result = await b.ev(`(() => {
+            const { measure } = window.__h.measuring
+            const current = measure.store.get(measure.store.selected())
+            const out = document.getElementById('measure-out')
+            return { count: measure.store.count(), value: measure.compute(current).value,
+              summary: out.firstElementChild.textContent, approximate: measure.summary(current)[0],
+              recipe: document.getElementById('measure-recipe-rim')?.textContent ?? null }
+          })()`)
+          check(result.count === count && Math.abs(result.value - 2 * radius) < 0.4 && result.summary === result.approximate && result.recipe === expected,
+            `(${lang}, ${engine}) ${name}: ${description} keeps the click value and only a confirmed rim gets a recipe diameter`, JSON.stringify(result))
+        }
+        await clickWorld(0, 17, top)
+        check(await b.ev(`window.__h.measuring.measure.draft()?.count === 1`), `(${lang}, ${engine}) ${name}: a canvas draft is in progress`)
+        const focus = await b.ev(`document.activeElement.id`)
+        await b.key('Escape')
+        check(await b.ev(`window.__h.measuring.isOn() && !window.__h.measuring.measure.draft() && document.activeElement.id === ${JSON.stringify(focus)}`),
+          `(${lang}, ${engine}) ${name}: first Escape cancels the draft and keeps focus`)
+        await b.key('Escape')
+        check(await b.ev(`!window.__h.measuring.isOn() && document.activeElement.id === 'b-measure'`),
+          `(${lang}, ${engine}) ${name}: second Escape restores focus to Measure`)
       }
     }
   }
