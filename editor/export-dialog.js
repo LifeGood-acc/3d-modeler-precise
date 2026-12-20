@@ -181,7 +181,7 @@ export function openExportDialog(ctx) {
           stopBtn.focus()
           const c = ctx.stepClient((d) => {
             if (!fresh() || cancelled) return
-            info.textContent = d.phase === 'build' ? T('ex_step_progress', { n: d.done + 1, total: d.total }) :
+            info.textContent = d.phase === 'build' ? T('ex_step_progress', { step: d.index + 1, current: d.done + 1, total: d.total }) :
               d.phase === 'step' ? T('ex_step_writing') : ctx.progressText(d)
           })
           stepWorker = c
