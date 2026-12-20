@@ -123,12 +123,18 @@ test('every text key the page uses exists in German and English', () => {
   for (const lang of ['de', 'en']) for (const k of keys) assert.ok(Object.prototype.hasOwnProperty.call(STRINGS[lang], k), `${lang}: ${k}`)
 })
 
-test('every element id the page script looks up exists in index.html or is made by the script', () => {
+test('every element id the page script looks up is declared in index.html or a page module', () => {
   const html = read('editor/index.html')
   const ids = new Set([...html.matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1]))
   const app = read('editor/app.js')
-  const madeInScript = new Set([...app.matchAll(/\bid: '([\w-]+)'/g)].map((m) => m[1]))
-  for (const m of app.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(ids.has(m[1]) || madeInScript.has(m[1]), `#${m[1]}`)
+  // The page delegates rendering to directly imported modules such as check-ui.js.
+  const imports = [...app.matchAll(/^import\s+[^;'"]+?\s+from\s+['"](\.\/[^'"]+\.js)['"]/gm)]
+  for (const source of [app, ...imports.map(([, path]) => read(join('editor', path)))]) {
+    for (const [, id] of source.matchAll(/\bid: '([\w-]+)'/g)) ids.add(id)
+  }
+  for (const [, id] of app.matchAll(/\$\('([\w-]+)'\)/g)) {
+    assert.ok(ids.has(id), `#${id}: declare the ID in index.html or the page module that renders it`)
+  }
 })
 
 // every copy in editor/shared is the file in the canonical shared folder, apart from its header line (the first line says "do not edit the copies")
