@@ -200,6 +200,8 @@ try {
   pattern.features[1].pattern = { kind: 'linear', n: [2, 1], d: ['spacing', 0] }
   const outside = structuredClone(separate)
   outside.features[2].at = [85, 0, 0]
+  const sameRim = structuredClone(separate)
+  sameRim.features[2].at = [-29.99999999, 0, 0]
   const fillHole = { type: 'box', name: 'Flush fill', size: [22, 22, 6], at: [30, 0, 0] }
   const filled = { ...separate, features: [...separate.features, fillHole] }
   const filledPattern = { ...pattern, features: [...pattern.features, fillHole] }
@@ -224,7 +226,8 @@ try {
       for (const [name, fixture, paired, named] of [
         ['separate Ø20 holes', separate, true, true], ['two-hole pattern', pattern, true, false],
         ['hole tool outside the plate', outside, false, false], ['flush filled hole', filled, false, false],
-        ['flush filled pattern hole', filledPattern, false, false], ['hole on another part', otherPart, false, false]
+        ['flush filled pattern hole', filledPattern, false, false], ['hole on another part', otherPart, false, false],
+        ['two tools sharing a single rim', sameRim, false, false]
       ]) {
         await b.ev(`window.__outside(${JSON.stringify(JSON.stringify({ ...fixture, engine }))})`)
         await b.waitFor(`window.__h.state.build?.rev === window.__h.rev && window.__h.state.build.engine === ${JSON.stringify(engine)}`, 60000, name)

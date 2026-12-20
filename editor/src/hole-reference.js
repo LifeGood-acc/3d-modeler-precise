@@ -109,7 +109,11 @@ function retainedPair(references, selected, mesh, firstRim) {
     .sort((left, right) => left.distance - right.distance)
   for (const candidate of ordered) {
     const rim = retainedHoleRim(mesh, candidate.center, candidate.other.rimDiameter / 2)
-    if (rim) return { ...candidate, rim }
+    if (!rim) continue
+    // Both tool references can match the same retained loop within the coordinate tolerance.
+    // Rim segments are emitted in the indexed mesh's edge order.
+    if (rim.length === firstRim.length && rim.every((value, i) => value === firstRim[i])) continue
+    return { ...candidate, rim }
   }
 }
 
