@@ -234,6 +234,7 @@ body.narrow .keys { grid-template-columns: 1fr; }
 #measure-bar .seg { display: inline-flex; }
 #measure-out { flex-basis: 100%; text-align: right; max-width: 320px; margin-left: auto; line-height: 1.35; color: var(--fg); }
 #measure-out div + div { color: var(--muted); }
+#measure-rim-target { position: absolute; width: 10px; height: 10px; transform: translate(-50%, -50%); border: 2px solid var(--on); border-radius: 50%; pointer-events: none; z-index: 6; }
 .measure-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
 /* the status bar: the numbers of the shape (measured by the build), the version of the plugin */
 #status-slot { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; column-gap: var(--gap-2); height: 100%; overflow: hidden; font-variant-numeric: tabular-nums; }

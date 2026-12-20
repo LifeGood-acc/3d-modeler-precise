@@ -364,7 +364,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       const r = canvas.getBoundingClientRect()
       return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height]
     },
-    setHoleGuide(lines) {
+    setHoleGuide(lines, { depthTest = false } = {}) {
       if (holeLines) {
         helpers.remove(holeLines)
         holeLines.geometry.dispose()
@@ -374,7 +374,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       if (lines?.length) {
         const geometry = new THREE.BufferGeometry()
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3))
-        holeLines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: palette().dim, depthTest: false }))
+        holeLines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: palette().dim, depthTest, depthWrite: false }))
         holeLines.renderOrder = 6
         helpers.add(holeLines)
       }

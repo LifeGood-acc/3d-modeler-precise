@@ -109,27 +109,31 @@ export function retainedHoleRim(mesh, [x, y, z], radius) {
   return match
 }
 
-/** Nominal diameter only when all three picks match one confirmed rim on this part. */
-export function matchingHoleRim({ references, part, mesh }, points, circle) {
-  if (!references || !mesh || !circle.ok || points.length !== 3) return
-  let match
+/** Selectable rings in the finished mesh of this recipe part. */
+export function confirmedHoleRims(references, part, mesh) {
+  const targets = []
+  if (!references || !mesh) return targets
   for (const reference of Object.values(references)) {
     if (!reference.vertical || reference.part !== part) continue
-    const radius = reference.rimDiameter / 2
-    const band = radius * 0.1
-    if (Math.abs(circle.radius - radius) > band) continue
     for (const center of reference.centers) {
-      const [x, y, z] = center
-      if (Math.hypot(circle.center[0] - x, circle.center[1] - y) > band) continue
-      const plane = [x, y, Math.fround(z)]
-      if (!points.every((p) => samePlane(p, plane) && Math.abs(Math.hypot(p[0] - x, p[1] - y) - radius) <= band)) continue
-      const rim = retainedHoleRim(mesh, center, radius)
-      if (!rim || !points.every((p) => nearestSegment(rim, p).distance <= band)) continue
-      if (match !== undefined) return
-      match = reference.rimDiameter
+      const diameter = reference.rimDiameter
+      const rim = retainedHoleRim(mesh, center, diameter / 2)
+      if (rim) targets.push({ rim, diameter })
     }
   }
-  return match
+  return targets
+}
+
+/** A pick can snap to exactly one candidate's actual mesh segment. */
+export function pickHoleRim(targets, point) {
+  let hit
+  for (const target of targets) {
+    const segment = nearestSegment(target.rim, point)
+    if (segment.distance > Math.min(0.25, target.diameter / 10)) continue
+    if (hit) return
+    hit = { target, segment }
+  }
+  return hit
 }
 
 /** Choose the nearest confirmed single-hole partner, or confirm both centers of a two-hole pattern. */

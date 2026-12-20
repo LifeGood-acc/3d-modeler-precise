@@ -1,11 +1,12 @@
 // Measuring with the viewers' tool (shared/measure-*.js): distance, angle, circle, edge, chain; the list in its own tab; markers can be dragged.
 // This file is the glue: what a click on this model means, the bar with the kinds, the one-line result, the words. The tool itself is the viewers' code.
+import { Line3 } from 'three'
 import { createMeasure } from './shared/measure-three.js'
 import { installMeasureInteraction } from './shared/measure-wire.js'
 import { buildMeasureTab } from './shared/measure-ui.js'
 import { h } from './ui.js'
 import { measureT, MEASURE_MODES } from './src/measure-text.js'
-import { matchingHoleRim } from './src/hole-reference.js'
+import { confirmedHoleRims, pickHoleRim } from './src/hole-reference.js'
 
 /**
  * ctx: { view, T (the page's text function), lang, stage (element), toast(text), confirm(opts) -> Promise<bool>, fmt(v, digits), currentBuild(), onChange() }
@@ -21,19 +22,32 @@ export function createMeasuring(ctx) {
   let lastSig = null
   let emptyAction
   let emptyHint
+  let rimMode = false
+  let hoverRim = null
   let circlePicks = []
   let rimProofs = new WeakMap()
+  const targetsByPart = new Map()
+  const segment = new Line3()
+  const rimMarker = h('span', { id: 'measure-rim-target', hidden: true, 'aria-hidden': 'true' })
+  stage.append(rimMarker)
   const recipeRim = h('div', { id: 'measure-recipe-rim' })
   const out = h('div', { id: 'measure-out', role: 'status' })
   out.hidden = true
   const barModes = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': T('meas_bar'), id: 'measure-modes' })
   const finishChain = h('button', { type: 'button', id: 'b-ms-finish', hidden: true, text: T('meas_finish_chain'), onclick: () => measure.finishChain(false) })
+  const rimButton = h('button', { type: 'button', id: 'b-ms-rim', text: T('meas_pick_rim'), onclick: () => {
+    rimMode = !rimMode
+    circlePicks = []
+    showRimTarget(null)
+    measure.cancelDraft()
+  } })
+  const rimHint = h('p', { class: 'lead', text: T('meas_pick_rim_hint') })
   const done = h('button', { type: 'button', id: 'b-ms-done', text: T('meas_done'), onclick: () => setOn(false) })
   const bar = document.getElementById('measure-bar')
   const accuracy = () => h('p', { class: 'lead', text: T('meas_approx') })
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', T('meas_group'))
-  bar.append(barModes, finishChain, done, out, accuracy())
+  bar.append(barModes, finishChain, rimButton, done, out, rimHint, accuracy())
   for (const m of MEASURE_MODES) {
     const b = h('button', { type: 'button', role: 'radio', dataset: { v: m }, text: T('meas_mode_' + m), onclick: () => setMode(m) })
     barModes.append(b)
@@ -61,24 +75,56 @@ export function createMeasuring(ctx) {
     recipeRim.textContent = T('meas_recipe_rim', { d: ctx.fmt(proof.diameter, 2) })
     out.append(recipeRim)
   }
-  function addPick(hit) {
-    if (mode !== 'circle' || measure.armed()) return measure.add(hit)
-    const count = measure.draft()?.count ?? 0
-    const selected = measure.store.selected()
+  function findRimTarget(hit) {
     const build = ctx.currentBuild()
     const partIndex = host.partOfHit(hit)
+    if (!build || partIndex < 0) return null
+    if (!targetsByPart.has(partIndex)) {
+      const mesh = (build.partList ?? [build.part])[partIndex]
+      targetsByPart.set(partIndex, confirmedHoleRims(build.holeReferences, build.partKeys[partIndex], mesh))
+    }
+    const local = host.modelRoot.worldToLocal(hit.point.clone())
+    const pick = pickHoleRim(targetsByPart.get(partIndex), local.toArray())
+    if (!pick) return null
+    segment.start.fromArray(pick.segment.a)
+    segment.end.fromArray(pick.segment.b)
+    segment.closestPointToPoint(local, true, local)
+    const point = host.modelRoot.localToWorld(local)
+    const screen = view.project(...point.toArray())
+    const from = view.project(...hit.point.toArray())
+    if (Math.hypot(screen[0] - from[0], screen[1] - from[1]) > 6) return null
+    const visible = host.pickAt(...screen)
+    const depth = host.camera.position.distanceTo(point)
+    if (visible && (visible.distance < depth - 1e-5 ||
+      (visible.distance <= depth + 1e-5 && host.partOfHit(visible) !== partIndex))) return null
+    return { build, point, screen, target: pick.target }
+  }
+  function showRimTarget(pick) {
+    const rim = pick?.target.rim ?? null
+    if (rim !== hoverRim) {
+      view.setHoleGuide(rim, { depthTest: true })
+      hoverRim = rim
+    }
+    rimMarker.hidden = !pick
+    if (!pick) return
+    const box = stage.getBoundingClientRect()
+    rimMarker.style.left = `${pick.screen[0] - box.left}px`
+    rimMarker.style.top = `${pick.screen[1] - box.top}px`
+  }
+  function addPick(hit) {
+    if (!rimMode || mode !== 'circle' || measure.armed()) return measure.add(hit)
+    const count = measure.draft()?.count ?? 0
+    const selected = measure.store.selected()
+    const pick = findRimTarget(hit)
+    showRimTarget(pick)
     circlePicks = circlePicks.slice(0, count)
-    if (circlePicks.length === count) circlePicks.push({ build, partIndex })
-    measure.add(hit)
+    if (circlePicks.length === count) circlePicks.push(pick)
+    measure.add(pick ? { ...hit, point: pick.point } : hit)
     const picked = measure.store.get(measure.store.selected())
     if (count !== 2 || picked?.kind !== 'circle' || picked.id === selected) return
-    if (!build || partIndex < 0 || circlePicks.length !== 3 || circlePicks.some((p) => p.build !== build || p.partIndex !== partIndex)) return
-    const part = build.partKeys[partIndex]
-    const mesh = (build.partList ?? [build.part])[partIndex]
-    const diameter = matchingHoleRim({ references: build.holeReferences, part, mesh }, picked.pts, measure.compute(picked))
-    if (diameter === undefined) return
+    if (!pick || circlePicks.length !== 3 || circlePicks.some((p) => p?.build !== pick.build || p.target !== pick.target) || !measure.compute(picked).ok) return
     // A moved or replaced point loses its original hit provenance.
-    rimProofs.set(picked, { build, points: picked.pts.slice(), diameter })
+    rimProofs.set(picked, { build: pick.build, points: picked.pts.slice(), diameter: pick.target.diameter })
     showRecipeRim()
   }
   const measure = createMeasure({
@@ -120,6 +166,9 @@ export function createMeasuring(ctx) {
     }
     const d = measure.draft()
     finishChain.hidden = !(on && mode === 'chain' && d && d.kind === 'chain' && d.count >= 2)
+    rimButton.hidden = mode !== 'circle'
+    rimButton.setAttribute('aria-pressed', String(rimMode))
+    rimHint.hidden = !rimMode
     const btn = document.getElementById('b-measure')
     if (btn) btn.setAttribute('aria-pressed', String(on))
     if (emptyAction) emptyAction.textContent = on ? T('meas_stop') : t('mp_start')
@@ -128,6 +177,7 @@ export function createMeasuring(ctx) {
   function setOn(next, restoreFocus = false) {
     if (next === on) return
     if (!next) endDraft()
+    if (!next) resetRimSelection()
     if (!next && (restoreFocus || bar.contains(document.activeElement) || document.activeElement === emptyAction)) {
       document.getElementById('b-measure').focus({ preventScroll: true })
     }
@@ -142,6 +192,7 @@ export function createMeasuring(ctx) {
   function setMode(m) {
     if (!MEASURE_MODES.includes(m) || m === mode) return
     if (on) endDraft()
+    resetRimSelection()
     mode = m
     if (on) {
       measure.cancelDraft()
@@ -149,9 +200,21 @@ export function createMeasuring(ctx) {
     }
     sync()
   }
+  function resetRimSelection() {
+    rimMode = false
+    circlePicks = []
+    showRimTarget(null)
+  }
 
   // a click (not a drag) on the model: a point of the measurement, or the choice of a part
   let down = null
+  host.canvas.addEventListener('pointermove', (e) => {
+    if (!on || !rimMode) return
+    showRimTarget(e.buttons || measure.armed() ? null : findRimTarget(host.pickAt(e.clientX, e.clientY)))
+  })
+  for (const event of ['pointerleave', 'pointercancel', 'wheel']) {
+    host.canvas.addEventListener(event, () => showRimTarget(null))
+  }
   host.canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, t: performance.now() }
   })
@@ -219,6 +282,8 @@ export function createMeasuring(ctx) {
       recipeRim.remove()
       rimProofs = new WeakMap()
       circlePicks = []
+      targetsByPart.clear()
+      showRimTarget(null)
     },
     /** Esc: leave the unfinished measurement, else leave measuring. True when something was done. */
     escape() {
