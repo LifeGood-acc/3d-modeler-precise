@@ -4,7 +4,7 @@ The precise edition is a separate plugin (`3d-modeler-precise`) made from the sm
 
 ## 0.17.0
 
-Release notes: `RELEASE-NOTES-0.17.0.md`.
+[Release notes](docs/releases/0.17.0.md).
 
 - Prepare revisioned copies with export details, and cancel or retry STEP preparation with separate recipe and file-writing progress. Once Orca's Save dialog opens, it holds that revision's bytes. Cancel the dialog and prepare a new copy if the recipe changes.
 - Show spacing between confirmed hole rims on the same finished part. Pick three highlighted points on a single confirmed rim to show its recipe diameter alongside the mesh measurement.
@@ -13,14 +13,14 @@ Release notes: `RELEASE-NOTES-0.17.0.md`.
 
 ## 0.16.1
 
-Release notes: `RELEASE-NOTES-0.16.1.md`.
+[Release notes](docs/releases/0.16.1.md).
 
 - **Export size verdict corrected:** a copy is judged against one limit for opening in a tab, 50 MiB for every format (binary or text), and against 64 MiB for the Save dialog. This corrects the statement in 0.14.3 / 0.16.0 that binary copies open in a tab up to 64 MiB. Measured in the Orca window (1.4.305): a binary STL of 54.9 MB is refused with "File too large: 54.9MB exceeds 50MB limit", one of 45 MB opens.
 - Same permissions: `sandboxed-ui`, no capabilities, no network, no `eval`.
 
 ## 0.16.0
 
-Release notes: `RELEASE-NOTES-0.16.0.md`.
+[Release notes](docs/releases/0.16.0.md).
 
 - **Lower limit for the precise kernel:** a recipe that the precise kernel builds may place at most 400 repeated tools (the copies of patterns and mirrors count, a tool placed once does not), not 2000 instances. Measured with the flange example in this kernel (timings vary with the load of the Mac): 500 instances took 20.4 s and 600 took 34.1 s; 2000 did not finish in 300 s and needed 2.98 GB. Over the limit the editor and the command line say so and name the mesh kernel (3D Modeler), which keeps its limit of 2000 instances; a recipe with a fillet, chamfer or shell needs this kernel and gets the same message.
 - **Progress and Cancel:** a long calculation in the precise kernel shows which step it is on after two seconds, with a **Cancel** button (English and German). Cancelling ends the calculation, keeps the last good view and says so in the banner and the status chip. A STEP export or a thin-wall check is not cancelled by it.
@@ -32,7 +32,7 @@ Release notes: `RELEASE-NOTES-0.16.0.md`.
 
 ## 0.15.3
 
-Release notes: `RELEASE-NOTES-0.15.3.md`.
+[Release notes](docs/releases/0.15.3.md).
 
 - **New cover image:** the catalog cover shows the plugin's name, icon and a one-line description above a screenshot of a soap dish with rounded corners, a hollow shell and a chamfered rim, made with the precise kernel.
 - The README describes the new cover image.
@@ -43,7 +43,7 @@ Release notes: `RELEASE-NOTES-0.15.3.md`.
 
 ## 0.15.2
 
-Release notes: `RELEASE-NOTES-0.15.2.md`.
+[Release notes](docs/releases/0.15.2.md).
 
 - **Accepted by the plugin catalog:** 0.15.1 was refused because `editor/vendor/occt/replicad_single.2.wasm` was the raw rest of a cut module, not WebAssembly. The OpenCascade module is now shipped as two complete WebAssembly modules of at most 15 MiB (`replicad_single.1.wasm`, `replicad_single.2.wasm`), made by `tools/split-kernel.mjs` from the unchanged npm module: the main module forwards the moved functions through a table, the second module holds their bodies byte for byte. No instruction of OpenCascade is changed.
 - The worker checks the SHA-256 of both files and starts the second module right after the main one; a missing, changed or swapped file still gives the message that the plugin's files are damaged.
@@ -53,7 +53,7 @@ Release notes: `RELEASE-NOTES-0.15.2.md`.
 
 ## 0.15.1
 
-Release notes: `RELEASE-NOTES-0.15.1.md`.
+[Release notes](docs/releases/0.15.1.md).
 
 - **Easy to tell apart from the small edition:** the icon has an amber **P** badge (every other pixel is the icon of 3D Modeler), and the editor and the panel are called **3D Modeler Precise** instead of "3D Modeler". Their internal ids stay `modeler`: Orca keys them by plugin, so they never clash with the small edition, and a file keeps the editor picked for it.
 - **Install only one of the two:** both plugins open `.3dparam` files. The description and the README say so and link the small edition, 3D Modeler (https://github.com/LifeGood-acc/3d-modeler).
@@ -63,7 +63,7 @@ Release notes: `RELEASE-NOTES-0.15.1.md`.
 
 ## 0.15.0
 
-First release of the precise edition. Release notes: `RELEASE-NOTES-0.15.0.md`.
+First release of the precise edition. [Release notes](docs/releases/0.15.0.md).
 
 - **Precise kernel included:** OpenCascade 8.0.1 through replicad 1.2.1, loaded only when a recipe needs it. Fillet, chamfer and shell work on any shape, and STEP is an export format. Every recipe without these steps still runs on the fast mesh kernel.
 - **Chamfer or fillet before a shell:** a chamfer or fillet smaller than the wall placed before a shell no longer makes the shell fail or leave the part solid. The kernel retries OpenCascade's offset in its intersection mode when the plain shell fails or removes nothing; shapes that worked before give the same result.
