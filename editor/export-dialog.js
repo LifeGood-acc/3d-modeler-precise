@@ -1,6 +1,6 @@
 import { h, openDialog } from './ui.js'
 import { edition } from './src/edition.js'
-import { exportFormat, exportName, estimateExport, exportVerdict, EXPORT_FORMATS, EXPORT_KINDS, IMAGE_FORMAT, FILM_FORMAT, IMAGE_SIZES, FILM_SIZES, FILM_SECONDS, exportChoices, mediaName, estimateImage, snapshotName } from './src/exports.js'
+import { exportFormat, exportName, estimateExport, exportVerdict, EXPORT_FORMATS, EXPORT_KINDS, IMAGE_FORMAT, FILM_FORMAT, IMAGE_SIZES, FILM_SIZES, FILM_SECONDS, exportChoices, mediaName, estimateImage } from './src/exports.js'
 
 // Prepare a copy, then save it on a separate user click as required by Orca.
 
@@ -38,6 +38,7 @@ export function openExportDialog(ctx) {
   if ((kind === 'image' && !canImage) || (kind === 'film' && !canFilm)) kind = 'file'
   if (!edition.precise && format === 'step') format = '3mf' // a remembered choice that this edition cannot make
   const startedRev = ctx.rev()
+  const revision = `r${startedRev}-${new Date().toISOString().replace(/[-:.]/g, '')}`
   let cancelled = false
   let closed = false
   let stepWorker = null
@@ -120,7 +121,7 @@ export function openExportDialog(ctx) {
         const k = long > 0 ? long / Math.max(w, hh) : 1
         return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(hh * k))]
       }
-      const current = () => (kind === 'file' ? { name: exportName(state.fileName, state.recipe.name, format), mime: EXPORT_FORMATS.find((f) => f.id === format).mime } : kind === 'image' ? { name: mediaName(state.fileName, state.recipe.name, 'image'), mime: IMAGE_FORMAT.mime } : { name: mediaName(state.fileName, state.recipe.name, 'film'), mime: FILM_FORMAT.mime })
+      const current = () => (kind === 'file' ? { name: exportName(state.fileName, state.recipe.name, format, revision), mime: EXPORT_FORMATS.find((f) => f.id === format).mime } : kind === 'image' ? { name: mediaName(state.fileName, state.recipe.name, 'image', revision), mime: IMAGE_FORMAT.mime } : { name: mediaName(state.fileName, state.recipe.name, 'film', revision), mime: FILM_FORMAT.mime })
       const fresh = () => !closed && ctx.rev() === startedRev && ctx.canExport()
       let pendingSave = null
       const byteSize = (n) => n < 1000 ? fmt(n, 0) + ' B' : n < 1e6 ? fmt(n / 1000, 1) + ' ' + T('kb') : fmt(n / 1e6, 2) + ' ' + T('mb')
@@ -139,7 +140,7 @@ export function openExportDialog(ctx) {
         nameCell.textContent = sizeCell.textContent = dimensionsCell.textContent = '–'
         makeBtn.textContent = T('ex_make')
         makeBtn.removeAttribute('aria-describedby')
-        info.textContent = pendingSave ? T('ex_save_pending_stale', { name: pendingSave.name }) : T('ex_stale')
+        info.textContent = pendingSave ? T('ex_stale_pending', { name: pendingSave.name }) : T('ex_stale')
         closeBtn.focus()
       })
       function upd() {
@@ -221,7 +222,7 @@ export function openExportDialog(ctx) {
             const result = await orca.host.call('files.saveAs', { suggestedName: copy.name, mimeType: copy.mime, data })
             log('saveAs', { format: copy.format, bytes: copy.bytes.length, status: result?.status })
             if (ctx.rev() !== startedRev) {
-              const status = T(result?.status === 'saved' ? 'ex_saved_stale' : 'ex_cancelled_stale', { name: copy.name })
+              const status = T(result?.status === 'saved' ? 'ex_stale_saved' : 'ex_stale_cancelled', { name: copy.name })
               if (closed) toast(status)
               else info.textContent = status
             } else if (!closed) {
@@ -231,7 +232,7 @@ export function openExportDialog(ctx) {
             }
           } catch (e) {
             const why = String(e?.message || e).slice(0, 120)
-            const status = T(ctx.rev() !== startedRev ? 'ex_save_failed_stale' : 'ex_failed', { name: copy.name, why })
+            const status = T(ctx.rev() !== startedRev ? 'ex_stale_failed' : 'ex_failed', { name: copy.name, why })
             if (!closed) info.textContent = status
             else if (ctx.rev() !== startedRev) toast(status)
           } finally {
@@ -267,7 +268,7 @@ export function openExportDialog(ctx) {
             return
           }
           const cur = current()
-          const name = snapshotName(cur.name, startedRev)
+          const { name } = cur
           state.exported = { bytes, kind, format: kind === 'file' ? format : kind, mime: cur.mime, name, verdict }
           nameCell.textContent = name
           saveWarning.hidden = false

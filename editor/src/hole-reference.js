@@ -9,54 +9,54 @@ export function holeReference(step, bounds) {
   }
   return {
     centers,
+    part: step.part,
     diameter: shape.d,
     rimDiameter: Math.max(shape.d, shape.counterbore?.d ?? 0, shape.countersink?.d ?? 0),
     vertical: !rot[0] && !rot[1],
-    part: step.part,
     bounds
   }
 }
 
-const sameHeight = (a, b) => Math.abs(a[2] - b[2]) < 1e-6
-const separation = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
+const samePlane = (a, b) => Math.abs(a[2] - b[2]) <= 1e-6
 
-/** Match a selected single hole to the nearest single hole on the same part and plane. */
-export function pairedHole(references, selected) {
+// Choose a second single hole in the same part and top plane. Keep step order for ties.
+export function nearestHoleReference(references, selected) {
   const first = references[selected]
-  if (!first?.vertical || first.centers.length !== 1) return null
+  if (!first?.vertical || first.centers.length !== 1) return
   const [a] = first.centers
-  let partner = null
-  let distance = Infinity
-  for (const [key, ref] of Object.entries(references)) {
-    const index = Number(key)
-    if (index === selected || !ref.vertical || ref.part !== first.part || ref.centers.length !== 1) continue
-    const [b] = ref.centers
-    if (!sameHeight(a, b)) continue
-    const between = separation(a, b)
-    if (between > 0 && between < distance) {
-      partner = { index, ref }
-      distance = between
+  let partner
+  let nearest = Infinity
+  for (const [index, reference] of Object.entries(references)) {
+    if (Number(index) === selected || reference.part !== first.part || !reference.vertical || reference.centers.length !== 1) continue
+    const [b] = reference.centers
+    if (!samePlane(a, b)) continue
+    const distance = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (distance > 0 && distance < nearest) {
+      partner = Number(index)
+      nearest = distance
     }
   }
   return partner
 }
 
 // Use the programmed centers and diameter. The mesh can differ from these circular tools.
-export function holeGuide({ centers, diameter, rimDiameter, vertical, bounds }, partner) {
+export function holeGuide(reference, partner) {
+  const { centers, rimDiameter, vertical, bounds } = reference
   const lines = []
   const line = (a, b) => lines.push(...a, ...b)
-  const mark = ([x, y, z], bore, rim) => {
-    const cross = bore / 6
-    line([x - cross, y, z], [x + cross, y, z])
-    line([x, y - cross, z], [x, y + cross, z])
-    if (vertical) {
-      const radius = rim / 2
-      const point = (k) => [x + radius * Math.cos(k * Math.PI / 16), y + radius * Math.sin(k * Math.PI / 16), z]
-      for (let k = 0; k < 32; k++) line(point(k), point(k + 1))
+  for (const marks of partner ? [reference, partner] : [reference]) {
+    const radius = marks.rimDiameter / 2
+    for (const [x, y, z] of marks.centers) {
+      const cross = marks.diameter / 6
+      line([x - cross, y, z], [x + cross, y, z])
+      line([x, y - cross, z], [x, y + cross, z])
+      if (marks.vertical) {
+        const point = (k) => [x + radius * Math.cos(k * Math.PI / 16), y + radius * Math.sin(k * Math.PI / 16), z]
+        for (let k = 0; k < 32; k++) line(point(k), point(k + 1))
+      }
     }
   }
-  for (const center of centers) mark(center, diameter, rimDiameter)
-  const [a, b] = centers
+  const [a, b = partner?.centers[0]] = centers
   const result = { lines }
   if (!vertical) return result
   if (a.every((v, k) => v >= bounds.min[k] && v <= bounds.max[k])) {
@@ -67,18 +67,13 @@ export function holeGuide({ centers, diameter, rimDiameter, vertical, bounds }, 
       return Math.abs(a[k] - end[k])
     })
   }
-  const paired = partner?.centers[0]
-  if (paired) mark(paired, partner.diameter, partner.rimDiameter)
-  const other = paired || (centers.length === 2 ? b : null)
-  if (other && sameHeight(a, other)) {
-    const distance = separation(a, other)
+  if (b && (centers.length === 2 || partner) && samePlane(a, b)) {
+    const distance = Math.hypot(b[0] - a[0], b[1] - a[1])
     if (distance > 0) {
       result.distance = distance
-      line(a, other)
-      const rims = (rimDiameter + (partner?.rimDiameter ?? rimDiameter)) / 2
-      if (distance >= rims) {
-        result.gap = distance - rims
-      }
+      line(a, b)
+      const combinedRadii = (rimDiameter + (partner?.rimDiameter ?? rimDiameter)) / 2
+      if (distance >= combinedRadii) result.gap = distance - combinedRadii
     }
   }
   return result

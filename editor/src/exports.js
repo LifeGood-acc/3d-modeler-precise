@@ -49,20 +49,15 @@ export function exportVerdict(bytes, kind, format) {
 }
 
 /** Safe file name for the copy: the recipe's file name without its extension, else the recipe name. */
-export function exportName(fileName, recipeName, format) {
+export function exportName(fileName, recipeName, format, revision = '') {
+  const suffix = revision ? `-${revision}` : ''
   const stem = String(fileName || recipeName || 'model')
     .replace(/\.3dparam$/i, '')
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
     .replace(/^\.+/, '')
     .trim()
-    .slice(0, 80)
-  return `${stem || 'model'}.${format}`
-}
-
-/** Suggested name for the immutable copy handed to Orca's save dialog. */
-export function snapshotName(fileName, revision) {
-  const dot = fileName.lastIndexOf('.')
-  return `${fileName.slice(0, dot).slice(0, 70)}-snapshot-r${revision}${fileName.slice(dot)}`
+    .slice(0, 80 - suffix.length)
+  return `${stem || 'model'}${suffix}.${format}`
 }
 
 // ----- the three kinds of export: a 3D file, a picture of the view, a turntable film -----
@@ -89,6 +84,6 @@ export function exportChoices(prefs) {
   }
 }
 /** The file name of a picture or a film: the recipe's name, a suffix for the film. */
-export const mediaName = (fileName, recipeName, kind) => exportName(fileName, recipeName, kind === 'film' ? FILM_FORMAT.ext : IMAGE_FORMAT.ext)
+export const mediaName = (fileName, recipeName, kind, revision) => exportName(fileName, recipeName, kind === 'film' ? FILM_FORMAT.ext : IMAGE_FORMAT.ext, revision)
 /** A guess of the size of a picture in bytes before it is made (a plain shaded view compresses to about 10% of the raw pixels). */
 export const estimateImage = (width, height) => Math.round(width * height * 0.4)

@@ -22,7 +22,7 @@ import { createWorkerClient } from './src/worker-client.js'
 import { calcStatus } from './src/calc-status.js'
 import { exportName } from './src/exports.js'
 import { openExportDialog as openExport } from './export-dialog.js'
-import { holeGuide, pairedHole } from './src/hole-reference.js'
+import { holeGuide, nearestHoleReference } from './src/hole-reference.js'
 import { renderCheck as renderCheckTab } from './check-ui.js'
 import { openKeysDialog as openKeys, openAboutDialog as openAbout } from './info-dialogs.js'
 import { askConfirm } from './shared/confirm-dialog.js'
@@ -616,34 +616,41 @@ function updateHoleGuide() {
   const active = document.activeElement
   const references = state.build?.holeReferences
   let reference
-  let selected = -1
   if (!state.noWebgl && references && canExport() && !measuring?.isOn() && !active?.closest('.dialog')) {
     const param = active?.dataset.name
-    selected = param
+    const selected = param
       ? state.recipe.features.findIndex((feature, i) => references[i] && namesUsedBy(feature, [param]).length)
       : cardMode || state.tab === 'features' ? state.selected : -1
     reference = references[selected]
+    if (reference) {
+      if (reference === shownHole) return // partner and primary belong to the same immutable build
+      const partnerIndex = nearestHoleReference(references, selected)
+      const partner = references[partnerIndex]
+      const { lines, edge, distance, gap } = holeGuide(reference, partner)
+      view.setHoleGuide(lines)
+      const mm = (v) => fmt(v, 2)
+      const texts = [T('hole_reference', { d: mm(reference.diameter) })]
+      if (reference.rimDiameter !== reference.diameter) texts.push(T('hole_rim', { d: mm(reference.rimDiameter) }))
+      if (edge) texts.push(T('hole_bounds', { x: mm(edge[0]), y: mm(edge[1]) }))
+      if (partner) {
+        const name = state.recipe.features[partnerIndex].name || T('type_hole')
+        texts.push(T('hole_partner', { name, n: partnerIndex + 1, d: mm(partner.rimDiameter) }))
+      }
+      if (distance !== undefined) texts.push(T('hole_distance', { d: mm(distance) }))
+      if (gap !== undefined) texts.push(T('hole_gap', { d: mm(gap) }))
+      const status = $('hole-reference')
+      status.textContent = texts.join(' · ')
+      status.hidden = false
+      shownHole = reference
+      return
+    }
   }
-  if (reference === shownHole) return
-  shownHole = reference
+  if (!shownHole) return
+  shownHole = undefined
   const status = $('hole-reference')
-  status.hidden = !reference
-  if (!reference) {
-    status.textContent = ''
-    view.setHoleGuide(null)
-    return
-  }
-  const partner = pairedHole(references, selected)
-  const { lines, edge, distance, gap } = holeGuide(reference, partner?.ref)
-  view.setHoleGuide(lines)
-  const mm = (v) => fmt(v, 2)
-  const texts = [T('hole_reference', { d: mm(reference.diameter) })]
-  if (reference.rimDiameter !== reference.diameter) texts.push(T('hole_rim', { d: mm(reference.rimDiameter) }))
-  if (edge) texts.push(T('hole_bounds', { x: mm(edge[0]), y: mm(edge[1]) }))
-  if (partner) texts.push(state.recipe.features[partner.index]?.name || T('hole_partner', { n: partner.index + 1 }))
-  if (distance !== undefined) texts.push(T('hole_distance', { d: mm(distance) }))
-  if (gap !== undefined) texts.push(T('hole_gap', { d: mm(gap) }))
-  status.textContent = texts.join(' · ')
+  status.hidden = true
+  status.textContent = ''
+  view.setHoleGuide(null)
 }
 document.addEventListener('focusin', () => queueMicrotask(updateHoleGuide))
 document.addEventListener('focusout', () => queueMicrotask(updateHoleGuide))
