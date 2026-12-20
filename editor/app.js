@@ -627,12 +627,13 @@ function updateHoleGuide() {
       const { partKeys, partList, part } = state.build
       const partIndex = partKeys.indexOf(reference.part)
       const mesh = (partList || [part])[partIndex]
-      const { lines, edge, distance, gap, partnerIndex } = holeGuide(references, selected, mesh)
+      const { lines, edge, distance, gap, partnerIndex, hasToolOnly } = holeGuide(references, selected, mesh)
       const partner = references[partnerIndex]
       view.setHoleGuide(lines)
       const mm = (v) => fmt(v, 2)
       const texts = [T('hole_reference', { d: mm(reference.diameter) })]
       if (reference.rimDiameter !== reference.diameter) texts.push(T('hole_rim', { d: mm(reference.rimDiameter) }))
+      if (hasToolOnly) texts.push(T('hole_tool_only'))
       if (edge) texts.push(T('hole_bounds', { x: mm(edge[0]), y: mm(edge[1]) }))
       if (partner) {
         const name = state.recipe.features[partnerIndex].name || T('type_hole')

@@ -201,10 +201,19 @@ try {
   const outside = structuredClone(separate)
   outside.features[2].at = [85, 0, 0]
   const sameRim = structuredClone(separate)
-  sameRim.features[2].at = [-29.99999999, 0, 0]
+  sameRim.features[2].at = [-29.9999, 0, 0]
+  sameRim.features[2].d = 19.99
   const fillHole = { type: 'box', name: 'Flush fill', size: [22, 22, 6], at: [30, 0, 0] }
   const filled = { ...separate, features: [...separate.features, fillHole] }
   const filledPattern = { ...pattern, features: [...pattern.features, fillHole] }
+  const firstFilledPattern = { ...pattern, features: [...pattern.features, { ...fillHole, at: [-30, 0, 0] }] }
+  const plate = JSON.parse(readFileSync(tpl('plate'), 'utf8'))
+  const edge = plate.params.edge.value
+  const holeX = plate.params.length.value / 2 - edge
+  const holeY = plate.params.width.value / 2 - edge
+  const fourRings = [[-holeX, -holeY], [-holeX, holeY], [holeX, -holeY], [holeX, holeY]].map(([x, y]) => [x, y, plate.params.hole_d.value / 2])
+  const leftRim = [-30, 0, 10]
+  const rightRim = [30, 0, 10]
   const otherPart = structuredClone(separate)
   otherPart.features[2].part = 'Second part'
   otherPart.features.splice(2, 0, { type: 'box', part: 'Second part', size: [35, 35, 6], at: [30, 0, 0] })
@@ -223,11 +232,16 @@ try {
           guide(lines)
         }
       })()`)
-      for (const [name, fixture, paired, named] of [
-        ['separate Ø20 holes', separate, true, true], ['two-hole pattern', pattern, true, false],
-        ['hole tool outside the plate', outside, false, false], ['flush filled hole', filled, false, false],
-        ['flush filled pattern hole', filledPattern, false, false], ['hole on another part', otherPart, false, false],
-        ['two tools sharing a single rim', sameRim, false, false]
+      for (const [name, fixture, paired, named, probes, retained] of [
+        ['separate Ø20 holes', separate, true, true, [leftRim, rightRim], [true, true]],
+        ['two-hole pattern', pattern, true, false, [leftRim, rightRim], [true, true]],
+        ['hole tool outside the plate', outside, false, false, [leftRim, rightRim], [true, false]],
+        ['flush filled hole', filled, false, false, [leftRim, rightRim], [true, false]],
+        ['filled second pattern hole', filledPattern, false, false, [leftRim, rightRim], [true, false]],
+        ['filled first pattern hole', firstFilledPattern, false, false, [leftRim, rightRim], [false, true]],
+        ['hole on another part', otherPart, false, false, [leftRim, rightRim], [true, false]],
+        ['two tools sharing a single rim', sameRim, false, false, [leftRim, rightRim], [true, false]],
+        ['four holes in the plate template', plate, false, false, fourRings, [true, true, true, true]]
       ]) {
         await b.ev(`window.__outside(${JSON.stringify(JSON.stringify({ ...fixture, engine }))})`)
         await b.waitFor(`window.__h.state.build?.rev === window.__h.rev && window.__h.state.build.engine === ${JSON.stringify(engine)}`, 60000, name)
@@ -236,15 +250,18 @@ try {
         const guide = await b.ev(`(() => {
           const status = document.getElementById('hole-reference')
           const lines = window.__guideLines || []
-          let rightRim = false
-          for (let i = 0; i < lines.length; i += 6) {
-            const onRim = (j) => Math.abs(Math.hypot(lines[j] - 30, lines[j + 1]) - 10) < 0.1
-            if (onRim(i) && onRim(i + 3)) rightRim = true
-          }
-          return { text: status.hidden ? '' : status.textContent, rightRim, outside: lines.some((v, i) => i % 3 === 0 && v > 60) }
+          const rims = ${JSON.stringify(probes)}.map(([x, y, radius]) => {
+            const onRim = (j) => Math.abs(Math.hypot(lines[j] - x, lines[j + 1] - y) - radius) < 0.1
+            for (let i = 0; i < lines.length; i += 6) {
+              if (onRim(i) && onRim(i + 3)) return true
+            }
+            return false
+          })
+          return { text: status.hidden ? '' : status.textContent, rims, outside: lines.some((v, i) => i % 3 === 0 && v > 60) }
         })()`)
-        check(guide.text.includes(tool) && guide.text.includes('Ø 20 mm') && guide.text.includes(partner) === named &&
-          guide.text.includes(center) === paired && guide.text.includes(gap) === paired && guide.rightRim === paired && !guide.outside,
+        check(guide.text.includes(tool) && guide.text.includes(partner) === named &&
+          guide.text.includes(center) === paired && guide.text.includes(gap) === paired &&
+          JSON.stringify(guide.rims) === JSON.stringify(retained) && !guide.outside,
           `(${lang}, ${engine}) ${name}: rim guide requires a retained rim on the same part`, JSON.stringify(guide))
       }
     }
