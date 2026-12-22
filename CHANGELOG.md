@@ -2,7 +2,9 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
-## Unreleased
+## 0.18.0
+
+[Release notes](docs/releases/0.18.0.md).
 
 - Read an `assembly` in the recipe: where the parts sit when they are put together and which fit is wanted (contact, a gap, an overlap). The print layout and the exported files stay as they are.
 - Check the fit on the command line: `check` names parts that overlap or have the wrong gap, with the line of the recipe, and ends with exit code 1.

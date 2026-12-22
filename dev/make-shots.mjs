@@ -31,6 +31,16 @@ try {
   await b.click('#tab-check')
   await shot('enclosure.png')
 
+  await load(tpl('enclosure-assembled'), { w: 1152, h: 720, scale: 1600 / 1152 })
+  await b.waitFor("window.__h.asm.info().phase === 'done'", 20000, 'the fit check')
+  await b.click('#tab-check')
+  await b.click('#b-layout-assembly')
+  await b.ev(`(() => { const s = document.getElementById('layout-explode'); s.value = '60'; s.dispatchEvent(new Event('input')) })()`)
+  await sleep(300)
+  await b.ev(`window.__h.view.frame('iso')`)
+  await b.ev(`document.getElementById('fit-block').scrollIntoView({ block: 'start' })`)
+  await shot('assembly.png')
+
   await load(tpl("enclosure"), { theme: "dark" })
   await b.click("#tab-check")
   await b.click("#part-row-0")

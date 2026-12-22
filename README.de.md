@@ -24,6 +24,12 @@ Wähle für eine Bohrung die Schraubengröße (M1.6 bis M12, Reihe fein, mittel 
 
 [Sieh dir Gehäuse und Deckel gemeinsam im Editor an](docs/images/enclosure.png). [Sieh dir den ausgewählten Gehäusekörper im Dunkelmodus an](docs/images/selection-dark.png).
 
+### Teile zusammenbauen
+
+Wähle die Vorlage **Gehäuse, zusammengebaut** und wechsle unter der Ansicht zu **Zusammenbau**. Ziehe die Teile mit dem Regler auseinander und sieh unter **Prüfen** nach, wie sie zusammenpassen.
+
+![Das Gehäuse im Zusammenbau, Deckel und Füße auseinandergezogen, daneben die Liste der Paare, die anliegen](docs/images/assembly.png)
+
 ## Angeforderte Berechtigungen
 
 `execution: "sandboxed-ui"` und **keine zusätzlichen Fähigkeiten**: „Zeigt seinen eigenen Code in abgeschotteten Panels oder Editoren in Orca; ein Editor liest jede Datei, die er öffnet.“

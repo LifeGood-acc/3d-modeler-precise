@@ -26,6 +26,12 @@ For a hole, pick a screw size (M1.6 to M12, series fine, medium or coarse) in th
 
 [Inspect the enclosure and lid together in the editor](docs/images/enclosure.png). [See the selected enclosure body in dark mode](docs/images/selection-dark.png).
 
+### Put the parts together
+
+Choose the template **Enclosure, put together**, then switch to **Assembly** below the view. Pull the parts apart with the slider and open **Check** to see how they fit.
+
+![The enclosure in the assembly view, its lid and feet pulled apart, beside the list of pairs that touch](docs/images/assembly.png)
+
 ## Rights it asks for
 
 `execution: "sandboxed-ui"` and **no capabilities**: "Shows its own code in sandboxed panels or editors inside Orca; an editor reads every file it opens."
