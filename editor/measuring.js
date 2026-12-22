@@ -20,6 +20,7 @@ export function createMeasuring(ctx) {
   let mode = 'distance'
   let tab = null
   let lastSig = null
+  const kept = new Map() // the measurements of the arrangements that are not on show, by the signature of their shape
   let emptyAction
   let emptyHint
   let rimMode = false
@@ -334,12 +335,40 @@ export function createMeasuring(ctx) {
       return false
     },
     /** The geometry changed (a new build): measurements of the old shape are dropped with a notice; the same shape keeps them. */
-    dropIfChanged(sig) {
+    dropIfChanged(sig, other = () => null) {
+      if (lastSig !== sig && kept.has(sig)) return this.showLayout(sig) // the assembly has gone from the recipe: back to the print layout and its measurements
+      if (kept.size) {
+        const stays = other() // the signature of the build's other arrangement: only what belongs to it is still right
+        for (const k of [...kept.keys()]) if (k !== stays) kept.delete(k)
+      }
+      if (measure.draft() && lastSig !== null && lastSig !== sig) measure.cancelDraft()
       if (measure.store.count() && lastSig !== null && lastSig !== sig) {
         measure.clearAll()
         ctx.toast(t('mp_dropped'))
       }
       lastSig = sig
+    },
+    /** The same build in another arrangement (print layout or assembly): each keeps its own measurements, found again by its shape; an unfinished one is given up. */
+    showLayout(sig) {
+      if (lastSig === sig) return
+      circlePicks = []
+      if (measure.draft()) measure.cancelDraft()
+      if (lastSig !== null) kept.set(lastSig, measure.store.list())
+      measure.store.clear()
+      for (const m of kept.get(sig) || []) {
+        const again = measure.store.add(m)
+        const proof = rimProofs.get(m)
+        if (proof && m.pts.every((p, i) => p === proof.points[i])) rimProofs.set(again, { ...proof, points: again.pts.slice() }) // the store copies the points
+        measure.store.update(again.id, { id: m.id, no: m.no, visible: m.visible }) // the number it had: the list and a text already copied stay right
+      }
+      measure.store.select(measure.store.list().at(-1)?.id)
+      kept.delete(sig)
+      lastSig = sig
+    },
+    /** The recipe was closed: nothing of it comes back. */
+    forget() {
+      kept.clear()
+      lastSig = null
     }
   }
 }

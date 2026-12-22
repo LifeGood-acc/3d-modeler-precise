@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.." || exit 2
 log="${1:-}"
 [ -n "$log" ] && mkdir -p "$log"
 bad=0
-for t in e2e-modeler e2e-m4 e2e-keys e2e-export e2e-gewand e2e-measure e2e-lite e2e-accent e2e-selection e2e-precise; do
+for t in e2e-modeler e2e-m4 e2e-keys e2e-export e2e-gewand e2e-measure e2e-lite e2e-accent e2e-selection e2e-assembly e2e-precise; do
   [ -f "dev/$t.mjs" ] || continue
   if [ -n "$log" ]; then node "dev/$t.mjs" > "$log/$t.log" 2>&1; else node "dev/$t.mjs" > /dev/null 2>&1; fi
   code=$?

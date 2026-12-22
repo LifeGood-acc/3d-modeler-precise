@@ -7,6 +7,7 @@ import { parseRecipe, planRecipe, RecipeError, checkPreciseLimit } from '../edit
 import { buildPlan, resultOf, wallScan } from '../editor/src/kernel-manifold.js'
 import { exportFormat, EXPORT_FORMATS } from '../editor/src/exports.js'
 import { overhangs } from '../editor/src/overhang.js'
+import { checkAssembly } from '../editor/src/assembly.js'
 import { buildPrecise, loadOcct } from './precise.mjs'
 
 const vendor = fileURLToPath(new URL('../editor/vendor/', import.meta.url))
@@ -27,8 +28,20 @@ function overhangOf(recipe, part) {
   return { limit, ...overhangs(part.positions, part.indices, { angle: limit }), mask: undefined }
 }
 
-/** Recipe text -> { recipe, plan, part, analysis, thin } or throws RecipeError (with step/path/code). */
-export async function buildFromText(text, { overrides = {}, minWall, engine } = {}) {
+/** Recipe text -> { recipe, plan, part, analysis, thin, assembly? } or throws RecipeError (with step/path/code). `assembly` is the fit check (src/assembly.js), only for a recipe that has one. */
+export async function buildFromText(text, options) {
+  const res = await buildParts(text, options)
+  if (!res.plan.assembly) return res
+  try {
+    res.assembly = checkAssembly(await loadManifold(), res.plan, res.partList, { precise: res.engine === 'precise' })
+    return res
+  } catch (e) {
+    if (res.dispose) res.dispose()
+    throw e
+  }
+}
+
+async function buildParts(text, { overrides = {}, minWall, engine } = {}) {
   const recipe = parseRecipe(text)
   const plan = planRecipe(recipe, overrides)
   if (engine === 'precise' && plan.engine !== 'precise') checkPreciseLimit(plan.steps, false) // the command line forces the precise kernel: the same limit

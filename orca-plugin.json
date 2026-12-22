@@ -97,6 +97,12 @@
         "template": "editor/templates/enclosure.3dparam"
       },
       {
+        "id": "enclosure-assembled",
+        "title": "3D Modeler Precise: Enclosure, put together",
+        "extension": ".3dparam",
+        "template": "editor/templates/enclosure-assembled.3dparam"
+      },
+      {
         "id": "spacer",
         "title": "3D Modeler Precise: Spacer",
         "extension": ".3dparam",

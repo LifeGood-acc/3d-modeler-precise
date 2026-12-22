@@ -29,7 +29,7 @@ export async function buildPrecise(recipe, plan, minWall, overhangOf) {
   try {
     const { part, partList, analysis } = resultOfOcc(R, b, recipe.name || '')
     const wall = minWall ?? (recipe.print && recipe.print.minWall) ?? 1.2
-    return { recipe, plan, part, partList, analysis, thin: wall > 0 ? wallScan(part, wall) : null, overhang: overhangOf(recipe, part), engine: 'precise', step: () => stepBytes(b, R), dispose: () => b.dispose() }
+    return { recipe, plan, part, partList, analysis, thin: wall > 0 ? wallScan(part, wall) : null, overhang: overhangOf(recipe, part), engine: 'precise', step: (options) => stepBytes(b, R, options), dispose: () => b.dispose() }
   } catch (e) {
     b.dispose()
     throw e

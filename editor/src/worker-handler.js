@@ -32,7 +32,7 @@ export function createHandler(kernel) {
         return { reply: { id, type: 'thinned', scan, ms: performance.now() - t0 } }
       }
       if (type === 'step' && kernel.step) {
-        const bytes = await kernel.step(data.recipe)
+        const bytes = await kernel.step(data.recipe, { assembled: !!data.assembled })
         return { reply: { id, type: 'stepped', bytes }, transfer: [bytes.buffer] }
       }
       throw new Error('unknown message ' + type)

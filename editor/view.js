@@ -47,6 +47,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
   let edges = null
   let tris = null // the triangle lines over the surface (made when first asked for)
   let selMesh = null // the temporary cover of the selected part
+  let spot = null // the marker of a place in the assembly (where two parts overlap)
   let selected = -1 // index of the selected part (several parts only)
   let ranges = null // [{ start, end }] triangle ranges of the parts in the merged mesh, or null for one part
   const ray = new THREE.Raycaster()
@@ -96,7 +97,29 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
     rz = requestAnimationFrame(resize) // a direct call can start a ResizeObserver loop
   }).observe(canvas)
 
+  function clearSpot() {
+    if (!spot) return
+    group.remove(spot)
+    spot.geometry.dispose()
+    spot.material.dispose()
+    spot = null
+  }
+  /** The camera looks at a sphere (centre and radius) from the direction it has. */
+  function aim(c, r) {
+    const dir = camera.position.clone().sub(controls.target).normalize()
+    const vfov = (camera.fov * Math.PI) / 180
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
+    const dist = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 1.12
+    camera.position.copy(c).addScaledVector(dir, dist)
+    camera.near = Math.max(0.05, dist / 200)
+    camera.far = dist * 20 + r * 10
+    camera.updateProjectionMatrix()
+    controls.target.copy(c)
+    controls.update()
+    request()
+  }
   function clearPart() {
+    clearSpot()
     for (const o of [mesh, edges, tris]) {
       if (!o) continue
       group.remove(o)
@@ -222,6 +245,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
     const p = palette()
     if (mesh) mesh.material.color.setHex(p.mesh)
     if (selMesh) selMesh.material.color.set(selectionColor())
+    if (spot) spot.material.color.setHex(p.dim)
     if (edges) edges.material.color.setHex(p.edge)
     if (tris) tris.material.color.setHex(p.edge)
     if (grid) {
@@ -341,18 +365,20 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       for (let i = ranges[k].start * 9; i < ranges[k].end * 9; i += 3) box.expandByPoint(v.set(a[i], a[i + 1], a[i + 2]))
       const c = box.getCenter(new THREE.Vector3())
       const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1)
-      const dir = camera.position.clone().sub(controls.target).normalize()
-      const vfov = (camera.fov * Math.PI) / 180
-      const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
-      const dist = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 1.12
-      camera.position.copy(c).addScaledVector(dir, dist)
-      camera.near = Math.max(0.05, dist / 200)
-      camera.far = dist * 20 + r * 10
-      camera.updateProjectionMatrix()
-      controls.target.copy(c)
-      controls.update()
-      request()
+      aim(c, r)
       return true
+    },
+    /** Look at a place: { center, radius, mark }; `mark` draws a dot there that is seen through the parts, until the next shape. */
+    showSpot({ center, radius, mark }) {
+      if (!mesh) return
+      clearSpot()
+      if (mark) {
+        spot = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.05, 24, 12), new THREE.MeshBasicMaterial({ color: palette().dim, depthTest: false, transparent: true, opacity: 0.85 }))
+        spot.position.set(...center)
+        spot.renderOrder = 7
+        group.add(spot)
+      }
+      aim(new THREE.Vector3(...center), radius)
     },
     /** What the shared measuring tool needs from the view (it draws into `modelRoot`, so the markers turn with the model). */
     host() {
@@ -404,6 +430,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       if (dimLines) dimLines.visible = false
       if (holeLines) holeLines.visible = false
       if (selMesh) selMesh.visible = false // the chosen part is a means of working, not part of the picture
+      if (spot) spot.visible = false
       if (!transparent) scene.background = new THREE.Color(palette().bg)
       try {
         return await renderPng({ renderer, scene, camera, canvas, helpers, size, transparent, onRestore: request, overlay })
@@ -412,6 +439,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
         if (dimLines) dimLines.visible = state.showDims
         if (holeLines) holeLines.visible = true
         if (selMesh) selMesh.visible = true
+        if (spot) spot.visible = true
         request()
       }
     },
@@ -434,6 +462,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
       if (dimLines) dimLines.visible = false
       if (holeLines) holeLines.visible = false
       if (selMesh) selMesh.visible = false
+      if (spot) spot.visible = false
       if (overlay) overlay.setHidden(true) // markers would turn with the model, their labels would stand still
       scene.background = new THREE.Color(palette().bg) // a video has no transparency
       try {
@@ -444,6 +473,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
         if (holeLines) holeLines.visible = true
         if (overlay) overlay.setHidden(false)
         if (selMesh) selMesh.visible = true
+        if (spot) spot.visible = true
         request()
       }
     },
@@ -456,7 +486,7 @@ export function createView(canvas, labelsEl, { format = (v) => String(v), onChan
     request,
     renderNow: draw,
     info() {
-      return { look: { ...look }, wireframe: !!(mesh && mesh.material.wireframe), edgesVisible: !!(edges && edges.visible), trianglesOverVisible: !!(tris && tris.visible), gridVisible: !!(grid && grid.visible), triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, camera: camera.position.toArray(), target: controls.target.toArray(), bounds: state.bounds, theme: state.theme, overhangColoured: !!(mesh && mesh.material.vertexColors), selected, parts: ranges ? ranges.length : 1, selectionVisible: !!selMesh }
+      return { look: { ...look }, wireframe: !!(mesh && mesh.material.wireframe), edgesVisible: !!(edges && edges.visible), trianglesOverVisible: !!(tris && tris.visible), gridVisible: !!(grid && grid.visible), triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, camera: camera.position.toArray(), target: controls.target.toArray(), bounds: state.bounds, theme: state.theme, overhangColoured: !!(mesh && mesh.material.vertexColors), selected, parts: ranges ? ranges.length : 1, selectionVisible: !!selMesh, spot: spot ? spot.position.toArray() : null }
     },
     dispose() {
       cancelAnimationFrame(raf)

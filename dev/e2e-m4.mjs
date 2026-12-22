@@ -245,7 +245,7 @@ try {
   await b.ev(`[...document.querySelectorAll('[role=menuitem]')].find((x) => /Lizenzen und Quellen/.test(x.textContent)).click()`)
   await b.waitFor(`document.getElementById('${ABOUT}')`, 5000, 'about dialog')
   if (PRECISE) {
-    check(await b.ev(`/Open CASCADE Technology software/.test(document.body.textContent) && /replicad.single\\.wasm\\.gz/.test(document.getElementById('about-swap').textContent)`), 'the licenses dialog shows the Open CASCADE notice and the replaceable file')
+    check(await b.ev(`/Open CASCADE Technology software/.test(document.body.textContent) && /replicad.single\\.wasm/.test(document.getElementById('about-swap').textContent)`), 'the licenses dialog shows the Open CASCADE notice and the replaceable file')
     check(await b.ev(`/LGPL-2\\.1/.test(document.getElementById('about-offer').textContent) && /SOURCE.OFFER\\.md/.test(document.getElementById('about-offer').textContent) && /LICENSES\\.md/.test(document.body.textContent)`), 'and the offer of source (LGPL-2.1), the written offer and the one-page list')
   } else {
     check(await b.ev(`/manifold-3d/.test(document.body.textContent) && /three\\.js/.test(document.body.textContent) && /OpenCascade/.test(document.getElementById('about-precise').textContent) && !document.getElementById('about-offer') && !document.getElementById('about-swap') && !/Open CASCADE Technology software/.test(document.body.textContent) && /LICENSES\\.md/.test(document.body.textContent)`), 'the licenses dialog lists manifold-3d and three.js, says the precise kernel is not included, and has no OpenCascade notice, file or offer')

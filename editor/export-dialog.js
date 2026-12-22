@@ -38,6 +38,9 @@ export function openExportDialog(ctx) {
   if ((kind === 'image' && !canImage) || (kind === 'film' && !canFilm)) kind = 'file'
   if (!edition.precise && format === 'step') format = '3mf' // a remembered choice that this edition cannot make
   const startedRev = ctx.rev()
+  const assembly = ctx.assembly() // { parts, part, size } or null: the recipe says how its parts go together
+  let layout = 'print' // never remembered: what is saved without a choice is the print layout
+  const hasLayout = () => !!assembly && kind === 'file' && (format === 'glb' || (format === 'step' && edition.precise)) // the other formats are for printing
   const revision = `r${startedRev}-${new Date().toISOString().replace(/[-:.]/g, '')}`
   let cancelled = false
   let closed = false
@@ -107,8 +110,10 @@ export function openExportDialog(ctx) {
       const bgSeg = radios({ id: 'ex-img-bg', label: T('ex_img_bg'), items: [{ id: 'false', text: T('ex_img_bg_view') }, { id: 'true', text: T('ex_img_bg_clear') }], get: () => String(imageClear), set: (v) => ((imageClear = v === 'true'), remember(), upd()) })
       const secSeg = radios({ id: 'ex-film-sec', label: T('ex_film_len'), items: FILM_SECONDS.map((v) => ({ id: v, text: T('ex_seconds', { n: v }) })), get: () => filmSeconds, set: (v) => ((filmSeconds = v), remember(), upd()) })
       const fsizeSeg = radios({ id: 'ex-film-size', label: T('ex_film_size'), items: FILM_SIZES.map((v) => ({ id: v, text: String(v) })), get: () => filmSize, set: (v) => ((filmSize = v), remember(), upd()) })
-      const segs = [kindSeg, fmtSeg, sizeSeg, bgSeg, secSeg, fsizeSeg]
+      const laySeg = radios({ id: 'ex-layout', label: T('layout_label'), items: ['print', 'assembly'].map((id) => ({ id, text: T('layout_' + id), title: T(`layout_${id}_tip`) })), get: () => layout, set: (v) => ((layout = v), upd()) })
+      const segs = [kindSeg, fmtSeg, laySeg, sizeSeg, bgSeg, secSeg, fsizeSeg]
       const fFmt = field('file', T('ex_fmt'), fmtSeg)
+      const fLay = field('file', T('layout_label'), laySeg)
       const fSize = field('image', T('ex_img_size'), sizeSeg)
       const fBg = field('image', T('ex_img_bg'), bgSeg)
       const fSec = field('film', T('ex_film_len'), secSeg)
@@ -121,7 +126,7 @@ export function openExportDialog(ctx) {
         const k = long > 0 ? long / Math.max(w, hh) : 1
         return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(hh * k))]
       }
-      const current = () => (kind === 'file' ? { name: exportName(state.fileName, state.recipe.name, format, revision), mime: EXPORT_FORMATS.find((f) => f.id === format).mime } : kind === 'image' ? { name: mediaName(state.fileName, state.recipe.name, 'image', revision), mime: IMAGE_FORMAT.mime } : { name: mediaName(state.fileName, state.recipe.name, 'film', revision), mime: FILM_FORMAT.mime })
+      const current = () => (kind === 'file' ? { name: exportName(state.fileName, state.recipe.name, format, (layout === 'assembly' ? 'assembly-' : '') + revision), mime: EXPORT_FORMATS.find((f) => f.id === format).mime } : kind === 'image' ? { name: mediaName(state.fileName, state.recipe.name, 'image', revision), mime: IMAGE_FORMAT.mime } : { name: mediaName(state.fileName, state.recipe.name, 'film', revision), mime: FILM_FORMAT.mime })
       const fresh = () => !closed && ctx.rev() === startedRev && ctx.canExport()
       let pendingSave = null
       const byteSize = (n) => n < 1000 ? fmt(n, 0) + ' B' : n < 1e6 ? fmt(n / 1000, 1) + ' ' + T('kb') : fmt(n / 1e6, 2) + ' ' + T('mb')
@@ -146,16 +151,19 @@ export function openExportDialog(ctx) {
       function upd() {
         for (const k of Object.keys(sections)) for (const w of sections[k]) w.hidden = k !== kind
         for (const r of unitRows) r.hidden = kind !== 'file'
+        fLay.hidden = !hasLayout()
+        if (!hasLayout()) layout = 'print'
         for (const sg of segs) sg.sync()
         lead.textContent = T('ex_lead_' + kind)
         note.textContent = T(kind === 'file' && format === 'step' ? (edition.precise ? 'ex_note_step' : 'ex_step_lite') : 'ex_note_' + kind)
+        if (layout === 'assembly') note.textContent = T('ex_note_assembly') + (format === 'step' ? ' ' + note.textContent : '')
         if (kind === 'file' && (format === 'stl' || format === 'ply')) note.textContent += ' ' + T('ex_loss_' + format)
         nameCell.textContent = current().name
         sizeLabel.textContent = T('ex_size_est')
         if (kind === 'file') {
-          const est = estimateExport(format, state.build.part)
+          const est = estimateExport(format, layout === 'assembly' ? assembly.part : state.build.part)
           sizeCell.textContent = est === null ? T('ex_size_after') : byteSize(est)
-          dimensionsCell.textContent = state.build.analysis.size_mm.map((n) => fmt(n, 2)).join(' × ') + ' mm'
+          dimensionsCell.textContent = (layout === 'assembly' ? assembly.size : state.build.analysis.size_mm).map((n) => fmt(n, 2)).join(' × ') + ' mm'
           unitCell.textContent = T(format === 'glb' ? 'ex_unit_glb' : ['step', '3mf'].includes(format) ? 'ex_unit_v' : 'ex_unit_plain')
           axesCell.textContent = T(format === 'glb' ? 'ex_axes_y' : 'ex_axes_z')
         } else if (kind === 'image') {
@@ -186,13 +194,13 @@ export function openExportDialog(ctx) {
           })
           stepWorker = c
           try {
-            return (await c.request({ type: 'step', recipe: state.recipe })).bytes
+            return (await c.request({ type: 'step', recipe: state.recipe, assembled: layout === 'assembly' })).bytes
           } finally {
             c.close()
             stepWorker = null
           }
         }
-        if (kind === 'file') return exportFormat(format, state.build.partList || { ...state.build.part, name: state.recipe.name || 'Model' })
+        if (kind === 'file') return exportFormat(format, layout === 'assembly' ? assembly.parts : state.build.partList || { ...state.build.part, name: state.recipe.name || 'Model' })
         if (kind === 'image') return (await view.png({ size: imageSize, transparent: imageClear })).bytes
         stopBtn.hidden = false
         stopBtn.textContent = T('ex_stop')
@@ -295,6 +303,7 @@ export function openExportDialog(ctx) {
         lead,
         kindSeg.el,
         fFmt,
+        fLay,
         fSize,
         fBg,
         fSec,

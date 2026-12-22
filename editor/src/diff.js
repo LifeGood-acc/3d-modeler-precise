@@ -20,7 +20,7 @@ export function diffRecipes(before, after, lang = 'en') {
   const af = after.features || []
   if (bf.length !== af.length) items.push({ kind: 'steps', from: bf.length, to: af.length })
   else if (!same(bf, af)) items.push({ kind: 'steps-edited' })
-  for (const k of ['name', 'engine', 'print', 'unit']) if (!same(before[k], after[k])) items.push({ kind: 'other', field: k })
+  for (const k of ['name', 'engine', 'print', 'unit', 'assembly']) if (!same(before[k], after[k])) items.push({ kind: 'other', field: k })
   return items
 }
 

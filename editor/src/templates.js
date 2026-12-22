@@ -4,6 +4,7 @@ export const TEMPLATES = [
   { id: 'plate', key: 'plate' },
   { id: 'angle', key: 'angle' },
   { id: 'enclosure', key: 'enclosure' },
+  { id: 'enclosure-assembled', key: 'assembled' },
   { id: 'spacer', key: 'spacer' },
   { id: 'gear-blank', key: 'gear' },
   { id: 'flange', key: 'flange' },

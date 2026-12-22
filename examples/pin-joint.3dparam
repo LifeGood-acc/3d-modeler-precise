@@ -1,0 +1,28 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Block with two pins",
+  "params": {
+    "pin": { "value": 8, "label": { "en": "Pin diameter", "de": "Stiftdurchmesser" } },
+    "gap": { "value": 0.2, "label": { "en": "Gap around the pin", "de": "Spiel um den Stift" } },
+    "spacing": { "value": 24, "label": { "en": "Pin spacing", "de": "Stiftabstand" } },
+    "thickness": { "value": 12, "label": { "en": "Block thickness", "de": "Blockdicke" } }
+  },
+  "features": [
+    { "type": "box", "name": "Block", "part": "Block", "size": ["spacing + 20", 20, "thickness"] },
+    { "type": "hole", "name": "Bores", "part": "Block", "d": "pin + 2*gap", "positions": [["-spacing/2", 0], ["spacing/2", 0]] },
+    { "type": "cylinder", "name": "Pin", "part": "Pin", "d": "pin", "h": "thickness + 6", "at": [0, "-(20 + pin)", 0] }
+  ],
+  "assembly": {
+    "instances": [
+      { "id": "block", "part": "Block" },
+      { "id": "left pin", "part": "Pin", "from": [0, "-(20 + pin)", 0], "at": ["-spacing/2", 0, 0] },
+      { "id": "right pin", "part": "Pin", "from": [0, "-(20 + pin)", 0], "at": ["spacing/2", 0, 0] }
+    ],
+    "pairs": [
+      { "a": "left pin", "b": "block", "expect": "gap", "min": "gap * 0.7", "max": "gap + 0.05" },
+      { "a": "right pin", "b": "block", "expect": "gap", "min": "gap * 0.7", "max": "gap + 0.05" }
+    ]
+  }
+}

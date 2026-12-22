@@ -13,6 +13,7 @@ const SIBLINGS = {
       "3D Modeler (small): Plate with holes",
       "3D Modeler (small): Angle bracket",
       "3D Modeler (small): Enclosure with lid",
+      "3D Modeler (small): Enclosure, put together",
       "3D Modeler (small): Spacer",
       "3D Modeler (small): Gear blank",
       "3D Modeler (small): Bolt-circle flange"

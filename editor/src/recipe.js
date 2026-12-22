@@ -34,7 +34,7 @@ export class RecipeError extends Error {
   }
 }
 
-export const ROOT_KEYS = ['format', 'version', 'unit', 'name', 'engine', 'params', 'features', 'print']
+export const ROOT_KEYS = ['format', 'version', 'unit', 'name', 'engine', 'params', 'features', 'print', 'assembly']
 export const ENGINES = ['auto', 'mesh', 'precise']
 const PARAM_KEYS = ['value', 'label', 'min', 'max', 'unit']
 export const PARAM_UNITS = ['mm', 'deg', 'count']
@@ -50,6 +50,14 @@ export const SHELL_OPEN = ['top', 'bottom']
 const OPS = ['add', 'cut', 'intersect']
 const COMMON = ['type', 'name', 'part', 'op', 'at', 'rotate', 'positions', 'pattern', 'mirror']
 export const MAX_PARTS = 24
+/** The assembly: where the parts sit when they are put together (the features place them side by side, as they are printed) and which fit is wanted. */
+export const ASSEMBLY_KEYS = ['instances', 'pairs']
+export const INSTANCE_KEYS = ['id', 'part', 'from', 'at', 'rotate']
+export const PAIR_KEYS = ['a', 'b', 'expect', 'min', 'max']
+export const EXPECTS = ['contact', 'gap', 'overlap']
+export const MAX_ASSEMBLY_INSTANCES = 100
+export const MAX_ASSEMBLY_PAIRS = 500
+export const MAX_FIT_GAP = 5 // mm: the search for the distance of two bodies gets slow with its reach (measured: 1 mm 2 ms, 20 mm 2.8 s on dense meshes)
 export const FIELDS = {
   box: ['size'],
   cylinder: ['d', 'h', 'd2', 'segments'],
@@ -150,7 +158,97 @@ export function checkRecipe(r) {
     if (density !== undefined && !(typeof density === 'number' && density > 0 && density <= 30)) fail('print.density must be a number above 0 and at most 30 (g/cm³)', { path: 'print.density', code: 'printdensity' })
     if (material !== undefined && (typeof material !== 'string' || material.length > 40)) fail('print.material must be text (at most 40 characters)', { path: 'print.material', code: 'printmaterial' })
   }
+  if (r.assembly !== undefined) checkAssemblyShape(r.assembly)
   return r
+}
+
+/** The unordered key of a pair of instance ids: a/b and b/a are the same pair. */
+export const pairKey = (a, b) => JSON.stringify(a < b ? [a, b] : [b, a])
+
+/** Check the form of "assembly": keys, lists, unique ids, pairs that name two different instances. Numbers and part names are checked while planning. */
+function checkAssemblyShape(asm) {
+  const keys = (o, allowed, where) => {
+    const bad = Object.keys(o).find((k) => !allowed.includes(k))
+    if (bad !== undefined) fail(`${where}: unknown field "${bad}" (allowed: ${allowed.join(', ')})`, { path: `${where}.${bad}`, code: 'asmkey', args: { where, key: bad, allowed: allowed.join(', ') } })
+  }
+  if (!isObj(asm)) fail('"assembly" must be an object with a list "instances"', { path: 'assembly', code: 'asmobj' })
+  keys(asm, ASSEMBLY_KEYS, 'assembly')
+  const { instances, pairs = [] } = asm
+  if (!Array.isArray(instances) || instances.length === 0 || instances.length > MAX_ASSEMBLY_INSTANCES) fail(`assembly.instances must be a list of 1 to ${MAX_ASSEMBLY_INSTANCES} instances`, { path: 'assembly.instances', code: 'asminstances', args: { max: MAX_ASSEMBLY_INSTANCES } })
+  const ids = new Set()
+  instances.forEach((it, i) => {
+    const where = `assembly.instances[${i}]`
+    if (!isObj(it)) fail(`${where} must be an object`, { path: where, code: 'asmentry', args: { where } })
+    keys(it, INSTANCE_KEYS, where)
+    if (typeof it.id !== 'string' || it.id.trim() === '' || it.id.length > 60) fail(`${where}: "id" must be a name (text of 1 to 60 characters)`, { path: `${where}.id`, code: 'asmid', args: { where } })
+    if (ids.has(it.id)) fail(`${where}: the id ${JSON.stringify(it.id)} is used twice`, { path: `${where}.id`, code: 'asmdup', args: { where, id: it.id } })
+    ids.add(it.id)
+  })
+  if (!Array.isArray(pairs) || pairs.length > MAX_ASSEMBLY_PAIRS) fail(`assembly.pairs must be a list of at most ${MAX_ASSEMBLY_PAIRS} pairs`, { path: 'assembly.pairs', code: 'asmpairs', args: { max: MAX_ASSEMBLY_PAIRS } })
+  const seen = new Set()
+  pairs.forEach((p, i) => {
+    const where = `assembly.pairs[${i}]`
+    if (!isObj(p)) fail(`${where} must be an object`, { path: where, code: 'asmentry', args: { where } })
+    keys(p, PAIR_KEYS, where)
+    for (const k of ['a', 'b']) if (typeof p[k] !== 'string' || !ids.has(p[k])) fail(`${where}: "${k}" must be the id of an instance (known: ${[...ids].join(', ')})`, { path: `${where}.${k}`, code: 'asmref', args: { where, key: k, known: [...ids].join(', ') } })
+    if (p.a === p.b) fail(`${where}: "a" and "b" must be two different instances`, { path: `${where}.b`, code: 'asmself', args: { where } })
+    if (seen.has(pairKey(p.a, p.b))) fail(`${where}: the pair ${p.a} / ${p.b} is listed twice`, { path: where, code: 'asmpairdup', args: { where, a: p.a, b: p.b } })
+    seen.add(pairKey(p.a, p.b))
+    if (typeof p.expect !== 'string' || !EXPECTS.includes(p.expect)) fail(`${where}: "expect" must be one of ${EXPECTS.join(', ')}`, { path: `${where}.expect`, code: 'asmexpect', args: { where, allowed: EXPECTS.join(', ') } })
+    const limits = ['min', 'max'].filter((k) => p[k] !== undefined)
+    if (p.expect === 'gap' ? limits.length === 0 : limits.length > 0) fail(p.expect === 'gap' ? `${where}: a gap needs "min", "max" or both (mm)` : `${where}: "${limits[0]}" is only for "expect": "gap"`, { path: limits.length ? `${where}.${limits[0]}` : where, code: p.expect === 'gap' ? 'asmgapneeds' : 'asmgaponly', args: { where, key: limits[0] || '' } })
+  })
+}
+
+/**
+ * "assembly" -> { instances: [{ id, part (index into plan.parts), from, at, rotate }], pairs: [{ a, b (indexes of instances), expect, min, max, path }], parts (the names of plan.parts) } with every
+ * expression evaluated, or null when the recipe has none.
+ */
+function planAssembly(asm, params, partNames) {
+  if (asm === undefined) return null
+  checkAssemblyShape(asm)
+  const num = (v, where, sub) => {
+    try {
+      const x = evaluate(v, params)
+      if (Math.abs(x) > MAX_VALUE) throw new ExprError(`${x} is out of range (at most ${MAX_VALUE} mm)`, 'range', { value: x, max: MAX_VALUE })
+      return x
+    } catch (e) {
+      if (e instanceof ExprError) fail(`${where}: ${sub}: ${e.message}`, { path: `${where}.${sub}`, code: 'asmvalue', args: { where, what: sub, why: e.message, ecode: e.code, eargs: e.args } })
+      throw e
+    }
+  }
+  const known = partNames.map((n) => n || '(no name)').join(', ')
+  const instances = asm.instances.map((it, i) => {
+    const where = `assembly.instances[${i}]`
+    const vec = (k) => {
+      const v = it[k]
+      if (v === undefined) return [0, 0, 0]
+      if (!Array.isArray(v) || v.length !== 3) fail(`${where}: "${k}" needs 3 values`, { path: `${where}.${k}`, code: 'asmvec', args: { where, key: k } })
+      return v.map((x, n) => num(x, where, `${k}[${n}]`))
+    }
+    const part = it.part === undefined ? partNames.indexOf('') : typeof it.part === 'string' && it.part !== '' ? partNames.indexOf(it.part) : -1
+    if (part < 0 && it.part === undefined) fail(`${where}: "part" is missing (known parts: ${known})`, { path: where, code: 'asmnopart', args: { where, known } })
+    if (part < 0) {
+      const name = String(JSON.stringify(it.part)).slice(0, 80)
+      fail(`${where}: there is no part ${name} (known: ${known})`, { path: `${where}.part`, code: 'asmpart', args: { where, part: name, known } })
+    }
+    return { id: it.id, part, from: vec('from'), at: vec('at'), rotate: vec('rotate') }
+  })
+  const index = new Map(instances.map((it, i) => [it.id, i]))
+  const pairs = (asm.pairs || []).map((p, i) => {
+    const where = `assembly.pairs[${i}]`
+    const limit = (k) => {
+      if (p[k] === undefined) return null
+      const x = num(p[k], where, k)
+      if (!(x >= 0 && x <= MAX_FIT_GAP)) fail(`${where}: "${k}" must be from 0 to ${MAX_FIT_GAP} mm (is ${x})`, { path: `${where}.${k}`, code: 'asmgaprange', args: { where, key: k, max: MAX_FIT_GAP, value: x } })
+      return x
+    }
+    const min = limit('min')
+    const max = limit('max')
+    if (min !== null && max !== null && min > max) fail(`${where}: "min" (${min}) is larger than "max" (${max})`, { path: `${where}.min`, code: 'asmgaporder', args: { where, min, max } })
+    return { a: index.get(p.a), b: index.get(p.b), expect: p.expect, min, max, path: where }
+  })
+  return { instances, pairs, parts: partNames }
 }
 
 /**
@@ -201,7 +299,8 @@ export function planRecipe(recipe, overrides = {}) {
   if (needsPrecise && engine === 'mesh') fail(`feature ${steps.find((st) => st.modifier).index + 1}: ${steps.find((st) => st.modifier).type} needs the precise kernel, but the recipe says "engine": "mesh"`, { step: steps.find((st) => st.modifier).index, path: 'engine', code: 'enginemesh', args: { n: steps.find((st) => st.modifier).index + 1 } })
   const chosen = needsPrecise || engine === 'precise' ? 'precise' : 'mesh'
   if (chosen === 'precise') checkPreciseLimit(steps, needsPrecise)
-  return { name: typeof recipe.name === 'string' ? recipe.name : '', params, steps, parts, print: recipe.print || {}, triEstimate: budget, needsPrecise, engine: chosen }
+  const assembly = planAssembly(recipe.assembly, params, parts.map((p) => p.name))
+  return { name: typeof recipe.name === 'string' ? recipe.name : '', params, steps, parts, assembly, print: recipe.print || {}, triEstimate: budget, needsPrecise, engine: chosen }
 }
 
 // The precise kernel (OpenCascade) calculates at most MAX_INSTANCES_PRECISE repeated tools; fails with a message that names the way out. The command line calls it too when `--engine precise` forces the kernel.

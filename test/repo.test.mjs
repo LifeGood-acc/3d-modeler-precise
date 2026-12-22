@@ -52,7 +52,7 @@ test('manifest: key, name, profile, no capabilities, one editor, templates exist
 test('the templates: the list, the files and the manifest agree (one source of truth)', () => {
   const onDisk = readdirSync(join(root, 'editor/templates')).filter((f) => f.endsWith('.3dparam')).map((f) => f.replace('.3dparam', '')).sort()
   assert.deepEqual(TEMPLATES.map((t) => t.id).sort(), onDisk)
-  assert.deepEqual(manifest.contributes.newFiles.map((n) => n.template).sort(), onDisk.map((id) => `editor/templates/${id}.3dparam`))
+  assert.deepEqual(manifest.contributes.newFiles.map((n) => n.template).sort(), onDisk.map((id) => `editor/templates/${id}.3dparam`).sort()) // sorted as file names: "-" comes before "."
 })
 
 test('the panel page is the editor page (a copy: a panel entry that is also an editor entry is given the document API, so it cannot be one file)', () => {
@@ -109,7 +109,7 @@ test('vendored files match dev/vendor.json; shared copies are untouched', () => 
 test('every text key the page uses exists in German and English', () => {
   const html = read('editor/index.html')
   const keys = new Set([...html.matchAll(/data-i18n(?:-title|-aria)?="([\w]+)"/g)].map((m) => m[1]))
-  for (const f of ['editor/app.js', 'editor/features-ui.js', 'editor/export-dialog.js']) for (const m of read(f).matchAll(/\bT\('([a-z0-9_]+)'[,)]/g)) keys.add(m[1])
+  for (const f of ['editor/app.js', 'editor/assembly-ui.js', 'editor/features-ui.js', 'editor/export-dialog.js']) for (const m of read(f).matchAll(/\bT\('([a-z0-9_]+)'[,)]/g)) keys.add(m[1])
   // the families the form builds from tables
   for (const rule of EDGE_RULES) keys.add('edge_' + rule).add('edge_' + rule + '_tip')
   for (const o of SHELL_OPEN.filter((x) => x !== 'none')) keys.add('f_open_' + o)

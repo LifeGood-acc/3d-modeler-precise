@@ -65,3 +65,6 @@ export function partName(name, recipeName, k, count) {
   if (name) return name
   return (recipeName || 'Model') + (count > 1 ? ` ${k + 1}` : '')
 }
+
+/** How far (mm) a mesh of the precise kernel may be from the exact surface, for a body with this diagonal. The fit check needs the same number. */
+export const meshTolerance = (diagonal) => Math.min(0.05, Math.max(0.005, diagonal * 2e-4))

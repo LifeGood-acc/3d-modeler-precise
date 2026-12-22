@@ -1,6 +1,6 @@
 // The JSON Schema of a .3dparam recipe, GENERATED from the tables the reader uses (recipe.js), so the two cannot drift apart. It describes the shape
 // (keys, kinds, ranges); the reader remains the authority for expressions (any number may be an expression string) and for what a combination means.
-import { FIELDS, FEATURE_TYPES, MODIFIER_TYPES, EDGE_RULES, SHELL_OPEN, ENGINES, PARAM_UNITS, MAX_FEATURES, MAX_INSTANCES, MAX_POINTS, ROOT_KEYS, VERSION, FORMAT } from '../editor/src/recipe.js'
+import { EXPECTS, MAX_ASSEMBLY_INSTANCES, MAX_ASSEMBLY_PAIRS, MAX_FIT_GAP, FIELDS, FEATURE_TYPES, MODIFIER_TYPES, EDGE_RULES, SHELL_OPEN, ENGINES, PARAM_UNITS, MAX_FEATURES, MAX_INSTANCES, MAX_POINTS, ROOT_KEYS, VERSION, FORMAT } from '../editor/src/recipe.js'
 import { MAX_EXPR_LENGTH } from '../editor/src/expr.js'
 
 const num = { description: `a number in mm, or an expression (text of at most ${MAX_EXPR_LENGTH} characters) using parameter names, + - * / % ^, ( ), pi, sin cos tan (degrees), sqrt abs round floor ceil min max hypot`, oneOf: [{ type: 'number' }, { type: 'string', maxLength: MAX_EXPR_LENGTH }] }
@@ -52,7 +52,41 @@ export function recipeSchema() {
       engine: { enum: ENGINES, default: 'auto', description: 'auto: the precise kernel only when a fillet, chamfer or shell step needs it' },
       params: { type: 'object', propertyNames: { pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$', not: { enum: ['__proto__', 'constructor', 'prototype'] } }, maxProperties: 200, additionalProperties: { oneOf: [num, { type: 'object', required: ['value'], additionalProperties: false, properties: { value: num, label, min: { type: 'number' }, max: { type: 'number' }, unit: { enum: PARAM_UNITS } } }] } },
       features: { type: 'array', minItems: 1, maxItems: MAX_FEATURES, items: { oneOf: FEATURE_TYPES.map(feature) } },
-      print: { type: 'object', additionalProperties: false, properties: { minWall: { type: 'number', minimum: 0, maximum: 20 }, density: { type: 'number', exclusiveMinimum: 0, maximum: 30 }, material: { type: 'string', maxLength: 40 }, overhang: { type: 'number', minimum: 10, maximum: 80, description: 'degrees from the vertical beyond which a downward face is reported as an overhang (default 45)' } } }
+      print: { type: 'object', additionalProperties: false, properties: { minWall: { type: 'number', minimum: 0, maximum: 20 }, density: { type: 'number', exclusiveMinimum: 0, maximum: 30 }, material: { type: 'string', maxLength: 40 }, overhang: { type: 'number', minimum: 10, maximum: 80, description: 'degrees from the vertical beyond which a downward face is reported as an overhang (default 45)' } } },
+      assembly: {
+        type: 'object',
+        required: ['instances'],
+        additionalProperties: false,
+        description: 'where the parts sit when they are put together, and which fit is wanted; the features and the exported files keep the print layout',
+        properties: {
+          instances: {
+            type: 'array', minItems: 1, maxItems: MAX_ASSEMBLY_INSTANCES,
+            items: {
+              type: 'object', required: ['id'], additionalProperties: false,
+              properties: {
+                id: { type: 'string', minLength: 1, maxLength: 60, description: 'a unique name; one part may have several instances' },
+                part: { type: 'string', minLength: 1, maxLength: 60, description: 'the "part" name of the steps; left out for the steps without a part name' },
+                from: { ...vec(3), description: 'a point of the part in the print layout (default 0, 0, 0)' },
+                at: { ...vec(3), description: 'where that point goes in the assembly (default 0, 0, 0)' },
+                rotate: { ...vec(3), description: 'degrees around that point: x, then y, then z' }
+              }
+            }
+          },
+          pairs: {
+            type: 'array', maxItems: MAX_ASSEMBLY_PAIRS,
+            items: {
+              type: 'object', required: ['a', 'b', 'expect'], additionalProperties: false,
+              properties: {
+                a: { type: 'string', description: 'the id of an instance' },
+                b: { type: 'string', description: 'the id of another instance' },
+                expect: { enum: EXPECTS, description: 'a pair that is not listed may touch but not overlap' },
+                min: { ...num, description: `gap only: mm, 0 to ${MAX_FIT_GAP}` },
+                max: { ...num, description: `gap only: mm, 0 to ${MAX_FIT_GAP}` }
+              }
+            }
+          }
+        }
+      }
     },
     $comment: `top-level keys: ${ROOT_KEYS.join(', ')}. The first feature must add material (not a hole, not a modifier). Z is up; the base of a box or cylinder stands on z = 0, centred in x and y.`
   }

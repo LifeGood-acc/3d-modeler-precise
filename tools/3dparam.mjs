@@ -3,26 +3,30 @@
 // For agents and tests: check a recipe, turn it into a 3D file.
 //
 //   node tools/3dparam.mjs check <recipe.3dparam> [--param name=value ...] [--json] [--engine mesh|precise] [--min-wall <mm>]
-//   node tools/3dparam.mjs build <recipe.3dparam> --out <file>.glb|.3mf|.stl|.obj|.ply|.step [--out <file> ...] [--param name=value ...] [--json]
+//   node tools/3dparam.mjs build <recipe.3dparam> --out <file>.glb|.3mf|.stl|.obj|.ply|.step [--out <file> ...] [--assembled] [--param name=value ...] [--json]
 //   node tools/3dparam.mjs schema                      the JSON Schema of the recipe format
 //   node tools/3dparam.mjs help
 //
+// `--assembled` writes the parts where the recipe's assembly puts them (GLB and STEP, to look at and to pass on); without it every file has the print layout.
 // `-` reads the recipe from standard input. Exit code: 0 ok, 1 the recipe has a problem (printed as file:line:column: error: ..., or as JSON with
-// --json), 2 wrong command line. A STEP file (and a recipe with fillet, chamfer or shell) needs the precise kernel, which only the full edition has; the small edition reports such a recipe with exit code 1.
+// --json; also when the parts of an assembly do not fit as wanted), 2 wrong command line. A STEP file (and a recipe with fillet, chamfer or shell) needs the precise kernel, which only the full edition has; the small edition reports such a recipe with exit code 1.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { extname, basename } from 'node:path'
 import { buildFromText, exportFormat } from './lib.mjs'
 import { RecipeError, parseRecipe, planRecipe } from '../editor/src/recipe.js'
-import { locateError, EXPECTED_EN } from '../editor/src/locate.js'
+import { locateError, locatePath, EXPECTED_EN } from '../editor/src/locate.js'
+import { fitMessage } from '../editor/src/assembly.js'
+import { assembledParts, numbersOf, partsList } from '../editor/src/assembly-view.js'
 import { recipeSchema } from './schema.mjs'
 
 const USAGE = `usage: 3dparam check <recipe> [--param name=value ...] [--json] [--engine mesh|precise] [--min-wall <mm>]
-       3dparam build <recipe> --out <file>.glb|.3mf|.stl|.obj|.ply|.step [--out <file> ...] [--param name=value ...] [--json]
+       3dparam build <recipe> --out <file>.glb|.3mf|.stl|.obj|.ply|.step [--out <file> ...] [--assembled] [--param name=value ...] [--json]
        3dparam schema | help`
+const MAX_FIT_LINES = 20
 const EXT = { '.glb': 'glb', '.3mf': '3mf', '.stl': 'stl', '.obj': 'obj', '.ply': 'ply', '.step': 'step', '.stp': 'step' }
 
 function parseArgs(argv) {
-  const o = { cmd: argv[0], file: null, out: [], params: {}, json: false, engine: undefined, minWall: undefined }
+  const o = { cmd: argv[0], file: null, out: [], params: {}, json: false, assembled: false, engine: undefined, minWall: undefined }
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i]
     const next = () => {
@@ -30,6 +34,7 @@ function parseArgs(argv) {
       return argv[++i]
     }
     if (a === '--json') o.json = true
+    else if (a === '--assembled') o.assembled = true
     else if (a === '--out') o.out.push(next())
     else if (a === '--param') {
       const kv = next()
@@ -62,6 +67,19 @@ function problem(file, text, e) {
 }
 const printProblem = (file, p) => console.error(`${file}:${p.line ?? 1}:${p.column ?? 1}: error: ${p.message}${p.step >= 0 ? ` [step ${p.step + 1}${p.path ? ', ' + p.path : ''}]` : p.path ? ` [${p.path}]` : ''}`)
 
+/** The pairs that do not fit as wanted, in the form of a problem (file:line:column: error: ...). */
+const fitProblems = (text, assembly) =>
+  assembly.pairs.filter((p) => !p.ok).map((p) => {
+    const at = locatePath(text, p.path)
+    return { message: fitMessage(p), code: 'fit', step: -1, path: p.path, line: at ? at.line : undefined, column: at ? at.column : undefined }
+  })
+
+/** The parts list with rounded numbers: { rows: [{ name, count, size_mm, volume_cm3, weight_g }], pieces, weight_g }. */
+function listOf(res, density) {
+  const { rows, pieces, weight_g } = partsList(res.plan.assembly, numbersOf(res), density)
+  return { rows: rows.map((r) => ({ ...r, size_mm: r.size_mm.map((v) => +v.toFixed(4)), volume_cm3: +r.volume_cm3.toFixed(4), weight_g: +r.weight_g.toFixed(3) })), pieces, weight_g: +weight_g.toFixed(3) }
+}
+
 function summary(res, file) {
   const a = res.analysis
   const p = res.recipe.print || {}
@@ -83,6 +101,8 @@ function summary(res, file) {
     holes_genus: a.holes_genus,
     triangles: a.triangles,
     thin_wall: res.thin ? { min_mm: res.thin.min === null ? null : +res.thin.min.toFixed(3), limit_mm: res.thin.minWall, hint: res.thin.hint, sampled: res.thin.sampled } : null,
+    assembly: res.assembly, // the fit check: { ok, instances, pairs, not_near }
+    parts_list: res.assembly ? listOf(res, density) : undefined, // how often each part is needed
     params: res.plan.params,
     steps: res.plan.steps.map((s) => ({ step: s.index + 1, type: s.type, name: s.name, part: s.part || undefined, op: s.op, instances: s.placements.length }))
   }
@@ -110,6 +130,7 @@ async function main() {
   if (o.cmd === 'check' && o.out.length) return usage('check does not write files; use build --out', o.json)
   const formats = o.out.map((f) => EXT[extname(f).toLowerCase()])
   if (o.engine === 'mesh' && formats.includes('step')) return usage('a STEP file needs the precise kernel; leave out --engine mesh', o.json)
+  if (o.assembled && (o.cmd !== 'build' || formats.some((f) => f !== 'glb' && f !== 'step'))) return usage('--assembled is for build with a .glb or .step file; the other formats are for printing and keep the print layout', o.json)
   if (formats.includes(undefined)) {
     return usage(`the extension of --out must be one of ${Object.keys(EXT).join(' ')}`, o.json)
   }
@@ -125,27 +146,42 @@ async function main() {
     const engine = o.engine || (formats.includes('step') ? 'precise' : undefined)
     if (engine === 'mesh') planRecipe(parseRecipe(text)) // a recipe the mesh kernel cannot make is reported by buildFromText below
     res = await buildFromText(text, { overrides: o.params, minWall: o.minWall, engine })
+    if (o.assembled && !res.plan.assembly) return usage('--assembled: the recipe has no "assembly"', o.json)
     const info = summary(res, o.file)
     const written = []
     if (o.cmd === 'build') {
       for (const [k, file] of o.out.entries()) {
         const format = formats[k]
         const name = res.recipe.name || 'Model'
-        const bytes = format === 'step' ? await res.step() : await exportFormat(format, res.partList.length > 1 ? res.partList : { ...res.part, name })
+        const parts = o.assembled ? assembledParts(res.plan.assembly, res.partList).parts : res.partList.length > 1 ? res.partList : { ...res.part, name }
+        const bytes = format === 'step' ? await res.step({ assembled: o.assembled }) : await exportFormat(format, parts)
         writeFileSync(file, bytes)
         written.push({ file, format, bytes: bytes.length })
       }
       info.written = written
     }
+    const misfits = res.assembly ? fitProblems(text, res.assembly) : []
+    if (misfits.length) {
+      info.ok = false
+      info.error = misfits[0] // the first one; all of them are in assembly.pairs
+    }
     if (o.json) console.log(JSON.stringify(info, null, 2))
     else {
       const t = info.thin_wall
-      console.log(`${info.file}: ok (${info.engine} kernel) ${info.size_mm.join(' x ')} mm, ${info.volume_cm3} cm3, ${info.weight_g} g, ${info.parts} part(s), ${info.watertight ? 'watertight' : 'NOT watertight'}, ${info.triangles} triangles`)
+      console.log(`${info.file}: ${misfits.length ? 'DOES NOT FIT' : 'ok'} (${info.engine} kernel) ${info.size_mm.join(' x ')} mm, ${info.volume_cm3} cm3, ${info.weight_g} g, ${info.parts} part(s), ${info.watertight ? 'watertight' : 'NOT watertight'}, ${info.triangles} triangles`)
       if (t) console.log(`thin wall: ${t.min_mm === null ? 'n/a' : t.min_mm + ' mm'} (hint limit ${t.limit_mm} mm${t.hint ? ': THIN WALL' : ''})`)
       if (info.overhang && info.overhang.area_cm2 > 0) console.log(`overhang: ${info.overhang.area_cm2} cm2 (${+(info.overhang.fraction * 100).toFixed(1)} %) steeper than ${info.overhang.limit_deg} deg`)
       for (const w of written) console.log(`wrote ${w.file} (${w.format}, ${w.bytes} bytes)`)
+      if (res.assembly) {
+        const { instances, pairs } = res.assembly
+        console.log(`parts list: ${info.parts_list.rows.map((r) => `${r.count} x ${r.name}`).join(', ')}`)
+        console.log(`assembly: ${instances.length} instance(s), ${pairs.length} near or listed pair(s), ${misfits.length ? misfits.length + ' DO NOT FIT' : 'all fit'}`)
+        for (const p of pairs.filter((x) => x.ok).slice(0, MAX_FIT_LINES)) console.log(`fit: ${fitMessage(p)}`)
+        for (const m of misfits.slice(0, MAX_FIT_LINES)) printProblem(info.file, m)
+        if (Math.max(misfits.length, pairs.length - misfits.length) > MAX_FIT_LINES) console.log(`(at most ${MAX_FIT_LINES} pairs of each kind are listed; --json has all)`)
+      }
     }
-    return 0
+    return misfits.length ? 1 : 0
   } catch (e) {
     if (e && e.code === 'unknownparam') return usage(e.message, o.json) // the call is wrong, not the recipe
     if (e && (e.code === 'EACCES' || e.code === 'ENOENT' || e.code === 'EISDIR' || e.syscall === 'open')) return usage(`cannot write: ${e.code || e.message}`, o.json)

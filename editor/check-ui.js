@@ -77,6 +77,8 @@ export function renderCheck(pane, ctx) {
       )
     ),
     a.perPart ? partsBlock(a.perPart, ctx) : null,
+    ctx.fitBlock ? ctx.fitBlock() : null,
+    ctx.listBlock ? ctx.listBlock(rho) : null,
     ctx.wallAction ? h('div', { class: 'row' },
       h('button', { type: 'button', id: 'c-wall-action', disabled: !wallCurrent, text: T(phase === 'running' ? 'wall_cancel' : phase === 'done' ? 'wall_repeat' : 'wall_start'), onclick: ctx.wallAction }),
       h('span', { id: 'c-wall-status', role: 'status', text: phase === 'running' ? T('c_wall_wait') : phase ? T('wall_' + phase) : '' }),

@@ -48,6 +48,18 @@ function untrack(M, live) {
   })
 }
 
+/** Run `fn` and free every WASM object it made; `fn` must return plain data. A session that was already open (a built recipe not yet disposed) stays open. */
+export function tracked(M, fn) {
+  const outer = M.__live || null
+  const live = track(M)
+  try {
+    return fn()
+  } finally {
+    untrack(M, live)
+    M.__live = outer
+  }
+}
+
 /** Build an already made plan: -> { manifold, plan, params, dispose, liveCount, objects }. On ANY failure everything created is freed. */
 export function buildPlan(M, plan) {
   const live = track(M)

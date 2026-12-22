@@ -1,0 +1,34 @@
+{
+  "format": "3dparam",
+  "version": 1,
+  "unit": "mm",
+  "name": "Enclosure, put together",
+  "params": {
+    "L": { "value": 70, "label": { "en": "Outer length", "de": "Länge außen" } },
+    "B": { "value": 45, "label": { "en": "Outer width", "de": "Breite außen" } },
+    "H": { "value": 28, "label": { "en": "Outer height", "de": "Höhe außen" } },
+    "wall": { "value": 2.4, "label": { "en": "Wall thickness", "de": "Wandstärke" } },
+    "lid": { "value": 2.4, "label": { "en": "Lid thickness", "de": "Deckeldicke" } },
+    "rim": { "value": 4, "label": { "en": "Rim that plugs in", "de": "Steckrand" } },
+    "gap": { "value": 0.2, "label": { "en": "Gap around the rim", "de": "Spiel am Steckrand" } },
+    "foot": { "value": 8, "label": { "en": "Foot diameter", "de": "Fußdurchmesser" } }
+  },
+  "features": [
+    { "type": "extrude", "name": "Tub", "part": "Tub", "h": "H", "at": ["-(L/2 + 12)", 0, 0], "profile": { "kind": "rect", "w": "L", "h": "B" } },
+    { "type": "extrude", "op": "cut", "name": "Inside", "part": "Tub", "h": "H", "at": ["-(L/2 + 12)", 0, "wall"], "profile": { "kind": "rect", "w": "L", "h": "B", "offset": "-wall" } },
+    { "type": "extrude", "name": "Lid", "part": "Lid", "h": "lid", "at": ["L/2 + 12", 0, 0], "profile": { "kind": "rect", "w": "L", "h": "B" } },
+    { "type": "extrude", "name": "Rim", "part": "Lid", "h": "lid + rim", "at": ["L/2 + 12", 0, 0], "profile": { "kind": "rect", "w": "L", "h": "B", "offset": "-(wall + gap)" } },
+    { "type": "cylinder", "name": "Foot", "part": "Foot", "d": "foot", "h": 3, "at": [0, "-(B/2 + foot)", 0] }
+  ],
+  "assembly": {
+    "instances": [
+      { "id": "tub", "part": "Tub", "from": ["-(L/2 + 12)", 0, 0] },
+      { "id": "lid", "part": "Lid", "from": ["L/2 + 12", 0, 0], "at": [0, 0, "H + lid"], "rotate": [180, 0, 0] },
+      { "id": "foot 1", "part": "Foot", "from": [0, "-(B/2 + foot)", 3], "at": ["L/2 - foot", "B/2 - foot", 0] },
+      { "id": "foot 2", "part": "Foot", "from": [0, "-(B/2 + foot)", 3], "at": ["foot - L/2", "B/2 - foot", 0] },
+      { "id": "foot 3", "part": "Foot", "from": [0, "-(B/2 + foot)", 3], "at": ["foot - L/2", "foot - B/2", 0] },
+      { "id": "foot 4", "part": "Foot", "from": [0, "-(B/2 + foot)", 3], "at": ["L/2 - foot", "foot - B/2", 0] }
+    ],
+    "pairs": [{ "a": "lid", "b": "tub", "expect": "contact" }]
+  }
+}

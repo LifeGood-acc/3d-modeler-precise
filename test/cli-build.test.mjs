@@ -54,7 +54,7 @@ test('build: STEP comes from the precise kernel, and a recipe with a fillet too 
   const forced = write('mesh.3dparam', '{"format":"3dparam","version":1,"engine":"mesh","features":[{"type":"box","size":[5,5,5]},{"type":"fillet","radius":1}]}')
   assert.match(run(['check', forced]).stderr, /needs the precise kernel/)
 })
-test('every example checks ok through the command line (one watertight body each)', () => {
+test('every example checks ok through the command line (one watertight body for each part)', () => {
   assert.ok(examples.length >= 6)
   for (const f of examples) {
     if (!edition.precise && NEEDS_PRECISE.has(f)) {
@@ -66,7 +66,7 @@ test('every example checks ok through the command line (one watertight body each
     const j = JSON.parse(run(['check', join(root, 'examples', f), '--json']).stdout)
     assert.equal(j.ok, true, f)
     assert.equal(j.watertight, true, f)
-    assert.equal(j.parts, 1, f)
+    assert.equal(j.parts, j.parts_list ? j.parts_list.rows.length : 1, f) // an example with an assembly has one body for each of its parts
   }
 })
 test('examples against their formulas', async () => {

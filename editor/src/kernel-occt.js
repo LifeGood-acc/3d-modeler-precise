@@ -8,7 +8,7 @@
 import { RecipeError, SEG, planRecipe } from './recipe.js'
 import { holeReference } from './hole-reference.js'
 import { analyzeMesh } from '../shared/mesh-tools.js'
-import { mergeMeshes, combineAnalyses, partName, uniqueNames } from './parts.js'
+import { mergeMeshes, combineAnalyses, meshTolerance, partName, uniqueNames } from './parts.js'
 
 const AXES = { x: 'YZ', y: 'XZ', z: 'XY' } // mirror about the plane whose normal is the axis
 const SHARP_DEG = 10 // an edge is a real edge (not a smooth join or a seam) from this dihedral angle on
@@ -396,7 +396,7 @@ export function weldWithin(positions, triangles, eps = 1e-5) {
 export function meshAndAnalyze(R, shape, name = 'Part', knownBounds = null) {
   const [lo, hi] = knownBounds || shape.boundingBox.bounds // asking OpenCascade for the box of a rounded body takes 40 to 90 ms; the build already knows it
   const diag = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])
-  const m = shape.mesh({ tolerance: Math.min(0.05, Math.max(0.005, diag * 2e-4)), angularTolerance: 0.15 })
+  const m = shape.mesh({ tolerance: meshTolerance(diag), angularTolerance: 0.15 })
   const w = weldWithin(Float32Array.from(m.vertices), m.triangles)
   const part = { name, kind: 'mesh', positions: w.positions, indices: w.indices, normals: null, colors: null, color: [176, 184, 196] }
   const a = analyzeMesh(part.positions, part.indices)
@@ -439,8 +439,22 @@ export function resultOfOcc(R, built, recipeName = '') {
   return { analysis, partList, part: { ...partList[0], ...merged, name: recipeName || 'Model' } }
 }
 
-/** STEP bytes of the built shapes (OpenCascade's STEP writer, millimetres; several parts become one compound). */
-export async function stepBytes(built, R) {
+/** A copy of a shape where an instance of the assembly sits: `from` goes to `at`, turned about x, then y, then z (as src/assembly.js places the meshes). */
+function placedShape(built, inst) {
+  let r = built.keep(built.bodies[inst.part].shape.clone())
+  r = built.keep(r.translate(inst.from.map((v) => -v))) // allowed: r is our own clone
+  inst.rotate.forEach((angle, k) => {
+    if (angle) r = built.keep(r.rotate(angle, [0, 0, 0], [0, 1, 2].map((a) => (a === k ? 1 : 0)))) // allowed: r is our own clone
+  })
+  return built.keep(r.translate(inst.at)) // allowed: r is our own clone
+}
+
+/** STEP bytes of the built shapes (OpenCascade's STEP writer, millimetres; several parts become one compound). `assembled`: every instance of the assembly where it sits, not the print layout. */
+export async function stepBytes(built, R, { assembled = false } = {}) {
+  if (assembled) {
+    const shapes = built.plan.assembly.instances.map((inst) => placedShape(built, inst))
+    return new Uint8Array(await (shapes.length > 1 ? built.keep(R.makeCompound(shapes)) : shapes[0]).blobSTEP().arrayBuffer())
+  }
   const shape = built.bodies && built.bodies.length > 1 ? built.keep(R.makeCompound(built.bodies.map((b) => b.shape))) : built.bodies ? built.bodies[0].shape : built
   const blob = shape.blobSTEP()
   return new Uint8Array(await blob.arrayBuffer())

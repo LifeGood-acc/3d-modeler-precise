@@ -95,6 +95,18 @@ body.narrow #fname { display: none; }
 #banner.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 #banner.bad { color: var(--bad); border-color: var(--bad); }
 #stage.measuring #gl { cursor: crosshair; }
+#layout-bar { position: absolute; left: 8px; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 16px); padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+#layout-bar[hidden], #layout-explode-box[hidden] { display: none; }
+#layout-bar button[aria-pressed="true"] { background: var(--on); color: var(--on-fg); border-color: var(--on); }
+#layout-explode-box { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 4px; }
+#layout-explode { flex: 1 1 90px; width: 110px; min-width: 60px; }
+body.narrow #layout-explode-box > span { display: none; } /* under 520 px the slider keeps its spoken name and its tip */
+#stage:has(#layout-bar:not([hidden])) #banner, #stage:has(#layout-bar:not([hidden])) #hole-reference { bottom: 52px; }
+#fit-block, #parts-list { margin: 10px 0 14px; }
+#parts-list tr.unused { color: var(--muted); }
+#fit-block progress { flex: 1 1 80px; min-width: 60px; }
+.fit-row { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
+.fit-row.misfit span { color: var(--bad); }
 body.narrow #stage { flex: 0 0 38%; min-height: 150px; }
 
 /* the empty view: the start page in the card, with the plugin's mark (only here) */

@@ -72,14 +72,14 @@ function build(recipeObject, exportingStep = false) {
   }
 }
 
-async function step(recipe) {
+async function step(recipe, { assembled = false } = {}) {
   if (recipe !== undefined) {
     release()
     build(recipe, true)
     self.postMessage({ type: 'progress', phase: 'step' })
   }
   if (!lastBuild) throw new Error('nothing to export yet')
-  return stepBytes(lastBuild, R)
+  return stepBytes(lastBuild, R, { assembled })
 }
 
 const handle = createHandler({ engine: 'precise', load, build, release, step })

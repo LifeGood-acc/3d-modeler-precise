@@ -29,6 +29,7 @@ import { askConfirm } from './shared/confirm-dialog.js'
 import { createView, VIEW_NAMES } from './view.js'
 import { VIEW_METHODS } from './src/view-methods.js'
 import { createMeasuring } from './measuring.js'
+import { createAssembly } from './assembly-ui.js'
 import { meshSignature } from './src/mesh-sig.js'
 import { h, fill, openMenu, closeMenu, openDialog, toast as showToast, menuOpen, dialogIsOpen } from './ui.js'
 import { icon } from './shared/icons.js'
@@ -97,6 +98,7 @@ const state = {
   selected: -1,
   selectedName: '', // its name (a rebuild looks the part up again by name)
   selectedPart: -1, // the part chosen in the view or in the Check tab (several parts only)
+  selectedAt: -1, // what the view marks: the same index in the print layout, an instance in the assembly
   exported: null,
 }
 let rev = 0 // rises with every change of the recipe
@@ -188,6 +190,30 @@ try {
   state.noWebgl = true
 }
 view.setDims(state.look.dims)
+// the assembly: the switch between print layout and assembly, the fit check (assembly-ui.js)
+const asm = createAssembly({
+  T,
+  fmt,
+  log: (tag, data) => log(tag, data),
+  explain: (e) => linePrefix(e) + explain(lang, e),
+  onShape: (options) => showShape(options),
+  onChange: () => {
+    renderChips()
+    render('check')
+    updateHoleGuide()
+  },
+  showSpot: (spot) => view.showSpot(spot),
+  toast: (text) => toast(text),
+  copy: async (text) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast(T('pl_copied'))
+    } catch {
+      toast(T('pl_copy_failed'))
+    }
+  },
+  noView: !!state.noWebgl
+})
 let measuring = null // the viewers' measuring tool on this view (needs WebGL)
 if (!state.noWebgl) {
   measuring = createMeasuring({
@@ -198,13 +224,16 @@ if (!state.noWebgl) {
     toast: (text) => toast(text),
     confirm: (o) => askConfirm({ ...o, danger: false }),
     fmt,
-    currentBuild: () => canExport() ? state.build : null,
+    currentBuild: () => canExport() && !asm.on ? state.build : null, // the rims of the recipe are places of the print layout
     onChange: () => {
       updateHoleGuide()
       renderChips()
       if (cardMode) renderPane(false, 'measure') // the Measure card comes with the mode and goes when the list is empty
     },
-    onClickPart: (x, y) => selectPart(view.partAt(x, y), { toggle: true })
+    onClickPart: (x, y) => {
+      const at = view.partAt(x, y)
+      selectPart(asm.on ? asm.partAt(at) : at, { toggle: true, at })
+    }
   })
   view.setOverlay(measuring.measure)
 } else $('b-measure').disabled = true
@@ -290,8 +319,8 @@ async function runBuild() {
     renderCalc()
     view.setStale(false)
     state.overhang = overhangs(r.part.positions, r.part.indices, { angle: (recipe.print && recipe.print.overhang) || 45 })
-    view.setOverhangs(state.showOverhang ? state.overhang.mask : null)
-    view.setPart(r.part, { frame: false, parts: r.partList ? r.partList.map((p) => p.indices.length / 3) : null })
+    const marked = asm.idAt(state.selectedAt) // the instance, by its id: the build may have others
+    asm.onBuild(state.build, planRecipe(recipe).assembly)
     {
       // the chosen part is kept by its NAME: after a rebuild the same index could be another part
       const names = r.analysis.perPart ? r.analysis.perPart.map((p) => p.name) : []
@@ -299,9 +328,10 @@ async function runBuild() {
       if (state.selectedPart >= 0 && k < 0) toast(T('part_unselected'))
       state.selectedPart = k
       if (k < 0) state.selectedName = ''
+      const again = asm.on && asm.indexOf(marked)
+      state.selectedAt = !asm.on ? k : k >= 0 && asm.partAt(again) === k ? again : asm.firstOf(k)
     }
-    view.setSelection(state.selectedPart)
-    measuring && measuring.dropIfChanged(meshSignature(r.part.positions))
+    showShape({ rebuilt: true, frame: shownAssembly !== asm.on }) // an assembly that is gone from the recipe: back to the print layout
     log('build', { engine: r.engine, tri: r.analysis.triangles, volume: +r.analysis.volume_mm3.toFixed(3), ms: +(performance.now() - t0).toFixed(1), buildMs: +r.buildMs.toFixed(1), analyzeMs: +r.analyzeMs.toFixed(1), live: r.liveObjects })
     render()
     scheduleThin(my)
@@ -338,6 +368,7 @@ let thinTimer = 0
 let wallWorker = null
 function invalidateOperations() {
   rev++
+  asm.invalidate()
   measuring?.clearRecipeRim()
   clearTimeout(buildTimer)
   state.busy = false
@@ -442,11 +473,13 @@ function renderChips() {
   if (state.build && !state.buildError) {
     const a = state.build.analysis
     add('● ' + (a.watertight ? T('chip_watertight') : T('c_no')), a.watertight ? 'ok' : 'bad', T('chip_watertight_tip'))
-    add(a.size_mm.map((v) => fmt(v, 2)).join(' × ') + ' mm')
+    add((asm.size() || a.size_mm).map((v) => fmt(v, 2)).join(' × ') + ' mm')
     add(fmt(a.volume_mm3 / 1000, 2) + ' cm³')
     if (state.build.engine === 'precise') add(T('chip_precise'), '', T('chip_precise_tip'))
     if (state.thinRev === rev && state.thin?.hint) add(T('chip_thin'), 'warn')
     if (state.overhang && state.overhang.fraction > 0.01) add(T('chip_overhang'), 'warn', T('chip_overhang_tip'))
+    const fit = asm.chip()
+    if (fit) add(fit.text, fit.cls)
     if (state.busy) add(T('chip_busy'))
   }
   renderStatus()
@@ -619,7 +652,7 @@ function updateHoleGuide() {
   const active = document.activeElement
   const references = state.build?.holeReferences
   let reference
-  if (!state.noWebgl && references && canExport() && !measuring?.isOn() && !active?.closest('.dialog')) {
+  if (!state.noWebgl && references && canExport() && !asm.on && !measuring?.isOn() && !active?.closest('.dialog')) {
     const param = active?.dataset.name
     const selected = param
       ? state.recipe.features.findIndex((feature, i) => references[i] && namesUsedBy(feature, [param]).length)
@@ -750,17 +783,43 @@ function onAddParam() {
 }
 
 // ----- features: the tab lives in features-ui.js -----
-/** Choose a part (index, or -1 for none); `toggle`: the same part again clears the choice. The view highlights it and the Check tab shows its card. */
-function selectPart(k, { toggle = false } = {}) {
+/** Choose a part (index, or -1 for none); `toggle`: the same part again clears the choice. The view highlights it and the Check tab shows its card. `at`: which instance of it was clicked in the assembly; without it (the list) the first one, and the same part again clears it whatever instance is marked. */
+function selectPart(k, { toggle = false, at } = {}) {
   const count = state.build && state.build.partList ? state.build.partList.length : 0
   let next = k >= 0 && k < count ? k : -1
-  if (toggle && next === state.selectedPart) next = -1
-  if (next === state.selectedPart) return
+  if (toggle && next === state.selectedPart && (at === undefined || at === state.selectedAt)) next = -1
+  const place = next < 0 ? -1 : at ?? (asm.on ? asm.firstOf(next) : next)
+  if (next === state.selectedPart && place === state.selectedAt) return
   state.selectedPart = next
+  state.selectedAt = place
   state.selectedName = next >= 0 ? state.build.analysis.perPart[next].name : ''
-  view.setSelection(next)
-  toast(next >= 0 ? T('part_selected', { name: state.build.analysis.perPart[next].name }) : T('part_unselected'))
+  view.setSelection(place)
+  toast(next < 0 ? T('part_unselected') : place < 0 ? T('part_not_placed', { name: state.selectedName }) : T('part_selected', { name: asm.on ? asm.idAt(place) : state.selectedName }))
   render()
+}
+/** Draw the build: the parts as they are printed, or put together (assembly-ui.js). `rebuilt`: a new build, not only another arrangement of the same one. */
+let shownAssembly = false
+function showShape({ frame = false, rebuilt = false } = {}) {
+  const b = state.build
+  if (!b) return
+  const placed = asm.shape()
+  const part = placed ? placed.part : b.part
+  shownAssembly = !!placed
+  view.setDims(state.look.dims && !asm.exploded) // the size of parts that are pulled apart is no size
+  view.setOverhangs(placed ? placed.mask : state.showOverhang ? state.overhang.mask : null)
+  view.setPart(part, { frame, parts: placed ? placed.counts : b.partList ? b.partList.map((p) => p.indices.length / 3) : null })
+  if (frame) state.selectedAt = state.selectedPart < 0 ? -1 : asm.on ? asm.firstOf(state.selectedPart) : state.selectedPart // the layout changed
+  view.setSelection(state.selectedAt)
+  if (!measuring) return
+  const signature = meshSignature(placed ? placed.rest() : part.positions)
+  if (rebuilt) {
+    measuring.dropIfChanged(signature, () => {
+      const other = placed ? b.part.positions : asm.positions()
+      return other && meshSignature(other)
+    })
+  }
+  else measuring.showLayout(signature)
+  measuring.measure.setSuspended(asm.exploded) // hidden, not lost, while the parts are pulled apart
 }
 const checkCtx = {
   get state() {
@@ -775,7 +834,9 @@ const checkCtx = {
   },
   readOnly: () => readOnly(),
   selectPart: (k) => selectPart(k, { toggle: true }),
-  fitPart: (k) => view.framePart(k),
+  fitPart: () => view.framePart(state.selectedAt),
+  fitBlock: () => asm.block(),
+  listBlock: (density) => asm.listBlock(density),
   wallCurrent: () => state.build?.rev === rev,
   wallAction,
   commit: (recipe, group) => commitRecipe(recipe, group)
@@ -886,8 +947,8 @@ function openViewMenu() {
 function setLook(next, { save = true } = {}) {
   state.look = nextLook(state.look, next)
   view.setLook({ mesh: state.look.mesh, edges: state.look.edges, grid: state.look.grid, meshOver: state.look.meshOver })
-  view.setDims(state.look.dims)
-  if ('overhang' in next && state.overhang) view.setOverhangs(state.look.overhang ? state.overhang.mask : null)
+  view.setDims(state.look.dims && !asm.exploded)
+  if ('overhang' in next && state.overhang && !asm.on) view.setOverhangs(state.look.overhang ? state.overhang.mask : null)
   syncSurfaceButton()
   if (save) {
     Object.assign(prefs, lookToPrefs(state.look))
@@ -907,6 +968,7 @@ function openLookMenu() {
 }
 function resetEverything() {
   setLook({ ...LOOK_DEFAULTS })
+  asm.setOn(false)
   view.frame('iso')
   measuring && measuring.setOn(false)
   selectPart(-1)
@@ -1017,6 +1079,7 @@ async function useTemplate(id, key, values = null) {
     if (!ok) return
   }
   $('start').hidden = true
+  asm.setOn(false) // a new recipe starts in the print layout
   state.thin = null
   state.baseText = text
   state.selected = -1
@@ -1034,8 +1097,9 @@ async function closeRecipe() {
   state.parseError = null
   state.build = null
   state.buildError = null
-  state.selectedPart = -1
-  measuring && measuring.measure.clearAll()
+  state.selectedPart = state.selectedAt = -1
+  asm.clear()
+  measuring && (measuring.measure.clearAll(), measuring.forget())
   state.thin = null
   state.baseText = ''
   history.reset('')
@@ -1052,6 +1116,7 @@ const openExportDialog = () => {
   openExport(exportCtx)
 }
 const exportCtx = {
+  assembly: () => asm.exported(),
   get state() {
     return state
   },
@@ -1110,7 +1175,7 @@ function runAction(action) {
     measuring.setOn(!measuring.isOn())
   } else if (action === 'fit_selected') {
     if (state.selectedPart < 0) return false
-    view.framePart(state.selectedPart)
+    view.framePart(state.selectedAt)
   } else if (action === 'escape') {
     if (measuring && measuring.escape()) return true
     if (state.selectedPart < 0) return false
@@ -1175,6 +1240,7 @@ $('file-input').addEventListener('change', async (e) => {
   state.fileName = f.name
   state.baseText = text
   state.thin = null
+  asm.setOn(false)
   history.reset('')
   $('start').hidden = true
   if (setText(text)) view.frame('iso')
@@ -1281,7 +1347,7 @@ async function boot() {
   }
   setTab(state.tab) // after the document is known: the Recipe tab differs between an editor and the panel
   render()
-  if (typeof window.__m3dHook === 'function') window.__m3dHook({ state, view, measuring, selectPart, clientFor, engines, history, get rev() { return rev }, setText, undo, redo, openExportDialog })
+  if (typeof window.__m3dHook === 'function') window.__m3dHook({ state, view, measuring, asm, selectPart, clientFor, engines, history, get rev() { return rev }, setText, undo, redo, openExportDialog })
 }
 boot().catch((e) => {
   releaseLoad()
