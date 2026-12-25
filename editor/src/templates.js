@@ -8,5 +8,6 @@ export const TEMPLATES = [
   { id: 'spacer', key: 'spacer' },
   { id: 'gear-blank', key: 'gear' },
   { id: 'flange', key: 'flange' },
-  { id: 'rounded-box', key: 'rounded' }
+  { id: 'rounded-box', key: 'rounded' },
+  { id: 'funnel', key: 'funnel' }
 ]
