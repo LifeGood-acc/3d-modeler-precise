@@ -16,7 +16,7 @@ editor takes the change over. Runs fully offline.
 
 ### Try a bolt-circle flange
 
-In the tab bar’s **+** menu, choose **3D Modeler Precise: Bolt-circle flange**. In **Parameters**, change **Bolt count** from 6 to 4. The counterbored holes move to quarter turns around the 60 mm bolt circle. Use **Check** to inspect the part, then **Export…** to save a mesh copy.
+In the tab bar’s **+** menu, choose **3D Modeler Precise: Funnel** for a tapered nozzle, or **Bolt-circle flange**. In **Parameters**, change **Bolt count** from 6 to 4. The counterbored holes move to quarter turns around the 60 mm bolt circle. Use **Check** to inspect the part, then **Export…** to save a mesh copy.
 
 ![Six-hole and four-hole flanges with the same outer diameter and bolt circle](docs/images/flange-bolt-count.png)
 

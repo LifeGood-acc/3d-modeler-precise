@@ -1,0 +1,13 @@
+{
+  "format": "3dparam", "version": 1, "unit": "mm", "name": "Funnel",
+  "params": {
+    "top_d": { "value": 40, "label": { "en": "Top diameter", "de": "Oberer Durchmesser" }, "min": 10, "max": 200 },
+    "bot_d": { "value": 10, "label": { "en": "Bottom diameter", "de": "Unterer Durchmesser" }, "min": 1, "max": 100 },
+    "height": { "value": 50, "label": { "en": "Height", "de": "Höhe" }, "min": 10, "max": 200 },
+    "wall": { "value": 2, "label": { "en": "Wall thickness", "de": "Wandstärke" }, "min": 0.4, "max": 10 }
+  },
+  "features": [
+    { "type": "cylinder", "name": "Outer", "d": "top_d", "d2": "bot_d", "h": "height" },
+    { "type": "shell", "name": "Hollow", "thickness": "wall", "open": "top" }
+  ]
+}

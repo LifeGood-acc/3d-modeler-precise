@@ -2,6 +2,14 @@
 
 The precise edition is a separate plugin (`3d-modeler-precise`) made from the small edition `3d-modeler` plus the precise kernel. The history of the shared code before this edition is in the changelog of the small edition.
 
+## 0.19.0
+
+[Release notes](docs/releases/0.19.0.md).
+
+- Add more functions to expressions: asin, acos, atan2, sign, clamp, lerp and pow. They stay pure arithmetic.
+- Add the starter template **Funnel**: a tapered cylinder with a shell for nozzles and adapters.
+- Same permissions: sandboxed-ui, no capabilities, no network, no eval.
+
 ## 0.18.0
 
 [Release notes](docs/releases/0.18.0.md).

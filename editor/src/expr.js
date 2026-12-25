@@ -6,17 +6,24 @@ const FUNCS = {
   sin: (d) => r12(Math.sin((d * Math.PI) / 180)),
   cos: (d) => r12(Math.cos((d * Math.PI) / 180)),
   tan: (d) => r12(Math.tan((d * Math.PI) / 180)),
+  asin: (x) => r12((Math.asin(Math.max(-1, Math.min(1, x))) * 180) / Math.PI),
+  acos: (x) => r12((Math.acos(Math.max(-1, Math.min(1, x))) * 180) / Math.PI),
+  atan2: (y, x) => r12((Math.atan2(y, x) * 180) / Math.PI),
   sqrt: Math.sqrt,
   abs: Math.abs,
+  sign: Math.sign,
   round: Math.round,
   floor: Math.floor,
   ceil: Math.ceil,
   min: Math.min,
   max: Math.max,
-  hypot: Math.hypot
+  hypot: Math.hypot,
+  clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
+  lerp: (a, b, t) => a + (b - a) * t,
+  pow: (a, b) => Math.pow(a, b)
 }
 /** [fewest, most] arguments; a wrong count is an error, not a silently ignored value */
-const ARITY = { sin: [1, 1], cos: [1, 1], tan: [1, 1], sqrt: [1, 1], abs: [1, 1], round: [1, 1], floor: [1, 1], ceil: [1, 1], min: [1, 8], max: [1, 8], hypot: [1, 8] }
+const ARITY = { sin: [1, 1], cos: [1, 1], tan: [1, 1], asin: [1, 1], acos: [1, 1], atan2: [2, 2], sqrt: [1, 1], abs: [1, 1], sign: [1, 1], round: [1, 1], floor: [1, 1], ceil: [1, 1], min: [1, 8], max: [1, 8], hypot: [1, 8], clamp: [3, 3], lerp: [3, 3], pow: [2, 2] }
 const CONSTS = { pi: Math.PI }
 export const MAX_EXPR_LENGTH = 200
 export const MAX_EXPR_DEPTH = 40

@@ -19,7 +19,7 @@ form is `docs/3dparam.schema.json` (generated from the reader's tables by `node 
 | `assembly` | where the parts sit when they are put together and which fit is wanted (see Assembly) |
 
 Names: letters, digits and `_`, not starting with a digit, at most 64 characters; `__proto__`, `constructor`, `prototype` are not allowed. At most 200 parameters.
-Expressions: at most 200 characters, 40 levels of brackets; `+ - * / % ^`, brackets, numbers (`1`, `.5`, `1e3`), parameter names, `pi`, `sin cos tan` (degrees), `sqrt abs round floor ceil min max hypot`.
+Expressions: at most 200 characters, 40 levels of brackets; `+ - * / % ^`, brackets, numbers (`1`, `.5`, `1e3`), parameter names, `pi`, `sin cos tan asin acos atan2` (degrees), `sqrt abs sign round floor ceil min max hypot clamp lerp pow`.
 A cycle (`a` uses `b` uses `a`) and an unknown name are errors that name the parameter. Values larger than 100 000 mm are errors.
 
 ## Steps (`features`)
